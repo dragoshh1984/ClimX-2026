@@ -170,6 +170,33 @@ ol.steps li{margin:.5em 0}
 .gsearch{font:inherit;font-family:var(--sans);padding:8px 10px;border:1px solid var(--rule);border-radius:3px;background:var(--surface);color:var(--ink);width:min(420px,100%)}
 footer{border-top:1px solid var(--rule);padding:22px 0 40px;font-family:var(--sans);font-size:.82rem;color:var(--muted)}
 
+/* flow diagram */
+.flow{max-width:980px;margin:1em 0;font-family:var(--sans);font-size:.9rem;line-height:1.45}
+.flow .stage{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:0 0 6px}
+.flow .fr{display:grid;gap:10px}
+.flow .f3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.flow .f2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.flow .card{background:var(--surface);border:1.5px solid var(--rule);border-radius:6px;padding:10px 12px}
+.flow .card h4,.flow .lane h4{margin:0 0 4px;font-size:.95rem}
+.flow .shape{font-family:var(--mono);font-size:.78rem;background:var(--soft);border-radius:3px;padding:2px 6px;display:inline-block;margin:3px 0}
+.flow .fn{color:var(--muted);font-size:.82rem;margin:4px 0 0}
+.flow .in{border-color:var(--cold);background:color-mix(in srgb,var(--cold) 9%,var(--surface))}
+.flow .fix{border-color:var(--muted);background:var(--soft)}
+.flow .out{border-color:var(--good);background:color-mix(in srgb,var(--good) 10%,var(--surface))}
+.flow .unused{opacity:.6;text-decoration:line-through}
+.flow .arr{text-align:center;color:var(--muted);font-size:1.3rem;line-height:1;margin:8px 0}
+.flow .arr small{display:block;font-size:.75rem}
+.flow .model{border:2.5px dashed var(--ssp245);background:color-mix(in srgb,var(--ssp245) 8%,var(--paper));border-radius:10px;padding:12px}
+.flow .tag{display:inline-block;background:var(--ssp245);color:#111;font-weight:700;font-size:.78rem;padding:2px 10px;border-radius:12px;margin-bottom:8px}
+.flow .lane{background:var(--surface);border:1.5px solid color-mix(in srgb,var(--ssp245) 55%,var(--rule));border-radius:6px;padding:10px 12px}
+.flow .lane .q{margin:0 0 8px;font-style:italic;color:var(--muted);font-size:.82rem}
+.flow .step{border-left:3px solid color-mix(in srgb,var(--ssp245) 60%,var(--rule));padding:2px 0 2px 10px;margin:8px 0}
+.flow .step b{display:block}
+.flow .learn{font-size:.78rem;color:var(--muted);font-weight:700}
+.flow .key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin:14px 0 0}
+.flow .key i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:5px;border:1.5px solid}
+@media (max-width:720px){.flow .f3,.flow .f2{grid-template-columns:1fr}}
+
 @media (max-width:720px){
   body{font-size:16px}
   .wrap{padding:0 16px}
@@ -473,6 +500,85 @@ footer{border-top:1px solid var(--rule);padding:22px 0 40px;font-family:var(--sa
         <p><b>Output.</b> One file with 4,755,456 rows (86 years × 192 × 288) and 16 columns: <code>row_id</code> plus the 15 indices, computed from your daily SSP2-4.5 fields with the official code and optionally averaged over realizations.</p>
         <p><b>Two tiers.</b> The Kaggle lite set (12×18, 16× coarsened, about 0.7 GB) is for prototyping. The <a href="https://huggingface.co/datasets/isp-uv-es/ClimX">full set on Hugging Face</a> (192×288, roughly 172–200 GB) is needed for competitive entries.</p>
         <p><a href="#data">Open the Data analysis page</a>.</p>
+      </div>
+    </details>
+
+    <details class="sec" id="flow">
+      <summary><h2>What flows where, and what we model</h2><span class="note">the whole pipeline in one diagram</span></summary>
+      <div class="body">
+        <div class="pair">
+          <div class="plain">We do not forecast next year from this year. We get the forcings for all of 2015–2100 up front, and we must produce plausible daily weather for every cell and every day. Two things have to be modelled: the <b>trend</b> (how each cell's climate follows the forcing) and a <b>weather generator</b> (realistic days around that trend). Everything after that is fixed by the organizers.</div>
+          <div class="precise">Grid 192 × 288 = 55,296 cells; 86 years × 365 days = 31,390 days (no leap days). The pipeline below is the current best submission (<code>pangolin</code>): a two-box GMT emulator, per-cell pattern scaling, GMT-kernel donor-year sampling with a deterministic shift, 243 realizations, indices per realization, unweighted mean.</div>
+        </div>
+
+        <div class="flow" data-noglos>
+          <p class="stage">1 · Inputs (given)</p>
+          <div class="fr f3">
+            <div class="card in"><h4>Greenhouse gases</h4>
+              <span class="shape">5 gases × 251 years</span>
+              <p class="fn">One global number per year, 1850→2100 (history shared by all scenarios). Used: CO₂, CH₄, N₂O. <span class="unused">CFC-11-eq, CFC-12</span></p></div>
+            <div class="card in"><h4>Aerosol emission maps</h4>
+              <span class="shape">5 species × 3,012 months × 192 × 288</span>
+              <p class="fn">Monthly, full globe. Used: SO₂ (global total and local value). <span class="unused">BC_AX, BC_N, SO₄, OM_NI</span></p></div>
+            <div class="card in"><h4>Training weather archive</h4>
+              <span class="shape">423 years × 365 days × 7 vars × 192 × 288</span>
+              <p class="fn">Historical 1850–2014 (165 y) + SSP1-2.6, SSP3-7.0, SSP5-8.5 (3 × 86 y). No SSP2-4.5 weather is given.</p></div>
+          </div>
+
+          <div class="arr">↓</div>
+
+          <div class="model">
+            <span class="tag">THE EMULATOR: what we model</span>
+            <div class="fr f2">
+              <div class="lane"><h4>A · The forced trend</h4>
+                <p class="q">How much warmer or wetter is each cell in year t, given the forcing so far?</p>
+                <div class="step"><b>A1. Forcing → global temperature</b>
+                  GHG → radiative forcing F(t); F and global SO₂ → two memory filters (4 y, 100 y) → linear fit.<br>
+                  <span class="shape">251 years of forcing → Ĝ(t), 86 numbers</span>
+                  <div class="learn">learned: 5 coefficients</div></div>
+                <div class="step"><b>A2. Global → local (pattern scaling)</b>
+                  Per cell, month, variable: monthly mean = a + b·G (+ g·local SO₂).<br>
+                  <span class="shape">slope b: 12 × 7 × 192 × 288</span>
+                  <div class="learn">learned: ~3 coefficients per cell · month · variable</div></div>
+                <p class="fn"><b>This lane is where the score is won or lost.</b> It is the predictable part.</p></div>
+              <div class="lane"><h4>B · Realistic daily weather</h4>
+                <p class="q">What do 365 plausible days around that trend look like?</p>
+                <div class="step"><b>B1. Pick donor years</b>
+                  For each target year, draw real training years whose global temperature ≈ Ĝ(t) (kernel width 0.6 K; in 2015, extra weight on same-calendar-year donors).<br>
+                  <span class="shape">86 donor years per realization</span>
+                  <div class="learn">tuned on LOSO: kernel width, early-year share</div></div>
+                <div class="step"><b>B2. Shift donors to the target climate</b>
+                  Temperatures + b·(Ĝ(t) − G<sub>donor</sub>); rain × a ratio. Uses slope b from A2.<br>
+                  <span class="shape">7 vars × 31,390 days × 192 × 288</span></div>
+                <p class="fn">Weather luck cannot be predicted, so this lane only has to get the <i>distribution</i> right (spells, extremes). A diffusion model or stochastic generator would replace this lane.</p></div>
+            </div>
+            <div class="arr" style="margin-bottom:0">↻ <small>× 243 realizations (different donor draws)</small></div>
+          </div>
+
+          <div class="arr">↓ <small>4 of 7 variables used: tasmax, tasmin, tas, pr</small></div>
+
+          <p class="stage">3 · Fixed by the organizers, not modelled</p>
+          <div class="fr f3">
+            <div class="card fix"><h4>Official index code</h4>
+              <p class="fn">indices_xclim.py, applied to each realization separately.</p>
+              <span class="shape">→ 15 indices × 86 y × 192 × 288</span></div>
+            <div class="card fix"><h4>Unweighted mean over realizations</h4>
+              <p class="fn">The only operation allowed on index maps. It averages the weather luck away, leaving ≈ the trend.</p>
+              <span class="shape">243 × (15 × 86 × 55,296) → 1 ×</span></div>
+            <div class="card out"><h4>Submission</h4>
+              <span class="shape">4,755,456 rows × (row_id + 15)</span>
+              <p class="fn">Scored with region-wise nNSE against the one true SSP2-4.5 run.</p></div>
+          </div>
+
+          <div class="key">
+            <span><i style="background:color-mix(in srgb,var(--cold) 9%,var(--surface));border-color:var(--cold)"></i>given input</span>
+            <span><i style="background:color-mix(in srgb,var(--ssp245) 8%,var(--paper));border-color:var(--ssp245)"></i>what we model</span>
+            <span><i style="background:var(--soft);border-color:var(--muted)"></i>fixed by organizers</span>
+            <span><i style="background:color-mix(in srgb,var(--good) 10%,var(--surface));border-color:var(--good)"></i>output</span>
+            <span class="unused">struck = given but currently unused</span>
+          </div>
+        </div>
+        <p class="caption">Validation: the same pipeline is fitted with one training SSP held out and scored on it (leave-one-scenario-out). Local SO₂ in A2 is optional; the main sampler path shifts donors with the GMT-only pattern.</p>
       </div>
     </details>
 
