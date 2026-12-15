@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mvx — a moving-cloud, multi-view weather generator for ClimX</title>
+<style>
+  :root { --bg:#fbfaf7; --ink:#1d1d1f; --mute:#6b6b70; --line:#e3e0d8; --warm:#c2410c; --cool:#1d4ed8; --acc:#0f766e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:1060px; margin:0 auto; padding:28px 22px 60px; }
+  h1 { font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2 { font-size:18px; margin:34px 0 8px; padding-top:14px; border-top:1px solid var(--line); }
+  .lede { color:var(--mute); margin:0 0 18px; max-width:820px; }
+  .maps { display:grid; grid-template-columns:1fr; gap:10px; }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .panel h3 { margin:0 0 2px; font-size:15px; }
+  .panel .sub { color:var(--mute); font-size:13px; margin-bottom:8px; }
+  canvas.map { width:100%; max-width:1020px; image-rendering:pixelated; border-radius:6px; display:block; background:#eef1f4; }
+  .ctl { display:flex; flex-wrap:wrap; gap:14px; align-items:center; font-size:13px; color:var(--mute); margin-top:8px; }
+  .ctl label { display:flex; gap:6px; align-items:center; }
+  .ctl input[type=range] { width:110px; }
+  button { font:inherit; font-size:13px; padding:4px 12px; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; }
+  button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .badge { display:inline-block; font-size:11px; padding:1px 7px; border-radius:99px; background:#f1efe9; color:var(--mute); margin-left:6px; vertical-align:2px; }
+  .key { display:flex; gap:8px; align-items:center; font-size:12px; color:var(--mute); }
+  .bar { width:140px; height:9px; border-radius:3px; background:linear-gradient(90deg,#1d4ed8,#93c5fd,#f8fafc,#fca5a5,#c2410c); }
+  .barp { width:140px; height:9px; border-radius:3px; background:linear-gradient(90deg,#f3efe6,#bfdbfe,#3b82f6,#1e3a8a); }
+  .note { background:#f3f7f6; border-left:3px solid var(--acc); padding:10px 14px; border-radius:0 8px 8px 0; margin:14px 0; font-size:14px; }
+  table { border-collapse:collapse; width:100%; font-size:13.5px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-weight:600; color:var(--mute); font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+  td code, p code { font-size:12.5px; background:#f1efe9; padding:1px 5px; border-radius:4px; }
+  .stack { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; margin:10px 0 4px; }
+  .stack div { background:#fff; border:1px solid var(--line); border-radius:8px; padding:9px 9px; font-size:12.5px; position:relative; }
+  .stack div b { display:block; font-size:13px; margin-bottom:2px; }
+  .stack div:not(:last-child)::after { content:"→"; position:absolute; right:-11px; top:40%; color:var(--mute); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:760px){ .two,.stack{ grid-template-columns:1fr; } .stack div::after{display:none} }
+  ol.ladder { padding-left:20px; margin:6px 0; } ol.ladder li { margin:3px 0; }
+  .mute { color:var(--mute); }
+</style>
+</head>
+<body>
+<main>
+<h1>mvx — weather as a moving cloud, with several memories</h1>
+<p class="lede">The idea in one sentence: generate future daily weather as a <b>field of anomalies that moves, grows, fades and is born</b>
+over the map (top), check it against what NorESM2's real weather looks like (bottom), and give each grid cell several
+<b>memories</b> — yesterday, the same day in past years, past months, the last 2/4/10 years — whose forecasts are pooled into one.
+The forced climate change (how much warmer, wetter, more extreme) is a separate layer that the anomalies are poured into.</p>
+
+<div class="maps">
+  <div class="panel">
+    <h3>What we build — a simulated cloud <span class="badge" id="simbadge">learned from NorESM2 training years (fold SSP1-2.6 held out)</span></h3>
+    <div class="sub">Each day: yesterday's anomaly map is <b>pushed along the arrows</b> (u, v), <b>grown or faded</b> per cell (g),
+      and <b>new blobs are born</b> (genesis noise). Grid = the real stride-4 ClimX grid (192 × 72), ocean included; land is outlined.
+      With a <b>learned</b> field, arrows, g, local persistence h and genesis σ are the values mvx fitted for tas (±15-day window centred on mid-January or mid-July); the sliders then scale them. Storm tracks run east at ~10° longitude/day, the tropics drift west.</div>
+    <canvas id="sim" class="map" width="576" height="384"></canvas>
+    <div class="ctl">
+      <button id="play" class="on">pause</button>
+      <label>flow <select id="variant">
+        <option value="ours_pooled_fold_ssp126" selected>our estimate (fold pool, used by mvx)</option>
+        <option value="hist_1955-1984">real · historical 1955–1984</option>
+        <option value="hist_1985-2014">real · historical 1985–2014</option>
+        <option value="ssp126_2015-2044">real · SSP1-2.6 2015–2044</option>
+        <option value="ssp126_2071-2100">real · SSP1-2.6 2071–2100</option>
+        <option value="ssp370_2015-2044">real · SSP3-7.0 2015–2044</option>
+        <option value="ssp370_2071-2100">real · SSP3-7.0 2071–2100</option>
+        <option value="ssp585_2015-2044">real · SSP5-8.5 2015–2044</option>
+        <option value="ssp585_2071-2100">real · SSP5-8.5 2071–2100</option>
+        <option value="ssp585_2071-2100_odd">noise check · SSP5-8.5 late, odd years</option>
+        <option value="ssp585_2071-2100_even">noise check · SSP5-8.5 late, even years</option>
+        <option value="toy">toy (hand-set)</option></select></label>
+      <label>season <select id="season"><option value="jan">January</option><option value="jul">July</option></select></label>
+      <label><input id="diff" type="checkbox"> show change vs historical 1985–2014</label>
+      <label>flow <input id="kU" type="range" min="0" max="3" step="0.1" value="1.4"></label>
+      <label>growth scale <input id="kG" type="range" min="0.5" max="0.99" step="0.01" value="0.90"></label>
+      <label>genesis <input id="kN" type="range" min="0" max="1" step="0.05" value="0.45"></label>
+      <label><input id="arrows" type="checkbox" checked> arrows</label>
+      <label><input id="gmap" type="checkbox"> show growth map g (light = fades fast, dark = lingers)</label>
+      <span class="key">cold <span class="bar"></span> warm</span>
+      <span id="simday" class="mute"></span>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>What is actually there — NorESM2 training data, summer 2003 <span class="badge">real, land cells</span></h3>
+    <div class="sub">Daily anomaly of the real historical run (vs its own 1961–1990 day-of-year climate, in standard deviations), land
+      cells only — exactly the data mvx is fitted to. Watch blobs drift east in mid-latitudes, persist for days, and appear/vanish:
+      the three degrees of freedom the cloud model has to learn.</div>
+    <canvas id="real" class="map" width="576" height="384"></canvas>
+    <div class="ctl">
+      <button id="vT" class="on">temperature</button><button id="vP">precipitation</button>
+      <label>day <input id="dayS" type="range" min="0" max="89" value="0" style="width:220px"></label>
+      <span id="realday" class="mute"></span>
+      <span class="key" id="keyR">cold <span class="bar"></span> warm</span>
+    </div>
+  </div>
+</div>
+
+<h2 id="compare">Compare two flows — displacement and cloud dynamics</h2>
+<p class="lede" style="font-size:14px">Pick any two flow fields (our estimate, the real flow of a scenario and period, or a noise-check half). Both maps start from the
+<b>same anomaly map</b> and get the <b>same random new blobs</b> every day, so every difference you see comes from the dynamics: where things move
+(arrows, particle trails), how fast they fade (g), how much they keep locally (h). Under each map, a <b>Hovmöller diagram</b>: one latitude circle,
+longitude across, time going down — a blob moving east draws a stripe slanting right; the steeper, the slower. The real NorESM2 Hovmöller for the
+chosen scenario is on the right, to compare against.</p>
+<div class="ctl" style="margin-bottom:8px">
+  <button id="cPlay" class="on">pause</button><button id="cReset">restart (same seed)</button>
+  <label>season <select id="cSeason"><option value="jan">January</option><option value="jul">July</option></select></label>
+  <label>Hovmöller latitude <select id="cLat"><option value="45N">45°N</option><option value="30N">30°N</option><option value="10N">10°N</option><option value="50S">50°S</option></select></label>
+  <label><input id="cTrails" type="checkbox" checked> particle trails (10 days)</label>
+  <label><input id="cArrows" type="checkbox" checked> arrows</label>
+  <span id="cDay" class="mute"></span>
+</div>
+<div class="two" style="grid-template-columns:1fr 1fr">
+  <div class="panel"><h3>A <select id="cA"></select></h3>
+    <canvas id="cMapA" class="map" width="576" height="384"></canvas>
+    <canvas id="cHovA" class="map" width="576" height="240" style="margin-top:6px"></canvas></div>
+  <div class="panel"><h3>B <select id="cB"></select></h3>
+    <canvas id="cMapB" class="map" width="576" height="384"></canvas>
+    <canvas id="cHovB" class="map" width="576" height="240" style="margin-top:6px"></canvas></div>
+</div>
+<div class="two" style="grid-template-columns:2fr 1fr;margin-top:10px">
+  <div class="panel"><h3>Reality — NorESM2 Hovmöller <select id="cReal"></select></h3>
+    <div class="sub">Daily tas anomaly on the chosen latitude circle, first 120 days of the season window (vs that period's own climate).</div>
+    <canvas id="cHovR" class="map" width="576" height="240"></canvas></div>
+  <div class="panel"><h3>Eastward speed by latitude</h3>
+    <div class="sub">Zonal mean of u (° longitude/day): <b style="color:#c2410c">A</b> vs <b style="color:#1d4ed8">B</b>.</div>
+    <canvas id="cProf" width="300" height="384" style="width:100%"></canvas>
+    <div id="cStats" class="mute" style="font-size:12.5px;margin-top:6px"></div></div>
+</div>
+
+<div class="note" style="border-left-color:#7c3aed;background:#f6f3fb"><b>Does the flow change with forcing? Yes — modestly, beyond noise only in the strongest contrasts.</b>
+Each "real" field is measured from 30 years of one NorESM2 run, so it carries sampling noise; we measure that noise by fitting odd and even years
+separately. A ratio of 1 = indistinguishable from noise.
+<table style="margin-top:8px"><tr><th>contrast (storm-track cells, |lat| 30–60°)</th><th>eastward speed u, Jan / Jul</th><th>growth g, Jan / Jul</th></tr>
+<tr><td>SSP5-8.5 2071–2100 − historical 1985–2014</td><td><b>1.41 / 1.82×</b> noise</td><td>1.38 / 1.34×</td></tr>
+<tr><td>SSP5-8.5 late − SSP5-8.5 early</td><td>1.51 / 1.66×</td><td>1.34 / 1.29×</td></tr>
+<tr><td>SSP1-2.6 late − SSP5-8.5 late</td><td>1.27 / 1.32×</td><td>1.27 / 1.23×</td></tr>
+<tr><td>historical late − historical early (null: same forcing)</td><td>0.91 / 1.10×</td><td>1.15 / 1.08×</td></tr>
+<tr><td>our estimate − each real field</td><td>0.73–1.13× (worst vs SSP5-8.5 late: 1.23 / 1.38×)</td><td>—</td></tr></table>
+<p style="margin:8px 0 0">Under strong warming the winter storm tracks speed up (N Atlantic 10.2 → 12.8 °lon/day in January, N Pacific 9.0 → 11.0),
+northern summer flow slows (N Atlantic July 4.3 → 3.0), and the Southern Ocean winter flow speeds up (July 10.2 → 12.4). After removing noise,
+the forced change is ≈ 0.9 °lon/day per cell. Per-cell fields are noisy (split-half RMS 0.8–1.4 °lon/day), so a forcing-dependent flow must
+be spatially smoothed before it can help — and SSP2-4.5 sits between SSP1-2.6 and SSP3-7.0, where the change is closer to the noise.</p></div>
+
+<div class="note"><b>What the score can and cannot see.</b> ClimX computes the 15 indices <i>per cell, per realization</i>, averages
+over realizations, then compares region by region. So it is <b>blind to whether neighbouring cells' heatwaves happen on the same
+day</b> (two cells with 10 % hot days each have the same mean WSDI whether their hot days coincide or not). It is very sensitive to
+<b>each cell's level, tails and persistence over time</b> (spells WSDI/CSDI/CDD/CWD, multi-day totals Rx5day). The cloud therefore has to
+earn its place by making each cell's <i>own</i> sequence more realistic — e.g. a heat dome that arrives and lingers — not by looking coherent.</div>
+
+<h2>The pipeline, layer by layer</h2>
+<div class="stack">
+  <div><b>1 · Latent scores</b>Each day of each variable becomes a standard-normal score (its rank in the cell's own distribution).</div>
+  <div><b>2 · Experts</b>Several models each forecast tomorrow's score from a different memory.</div>
+  <div><b>3 · Pool</b>Their forecasts merge into one distribution; sample tomorrow.</div>
+  <div><b>4 · Cloud</b>On the full map: advect (u,v), grow/fade (g), add new blobs.</div>
+  <div><b>5 · Forced marginals</b>Score → °C / mm through the cell's SSP2-4.5 distribution of that year.</div>
+  <div><b>6 · Indices</b>Official code per realization, then the plain mean.</div>
+</div>
+<p class="mute" style="font-size:13px">Layers 1–3 are the per-region model; layer 4 is the cloud; the hybrid feeds the cloud's advected map into layer 3 as one more expert.
+Layer 5 is where climate change lives — the weather layers produce timing and texture, never the warming.</p>
+
+<h2>The models, and what each is for</h2>
+<table>
+<tr><th>model</th><th>conditions on</th><th>time scale</th><th>space scale</th><th>targets (indices)</th></tr>
+<tr><td><b>Past days</b></td><td>scores of the last 1…k days</td><td>days</td><td>cell (shrunk to region)</td><td>spell lengths WSDI, CSDI, CDD, CWD; Rx5day</td></tr>
+<tr><td><b>Same day, N years ago</b></td><td>score on this calendar day 1…N years back</td><td>years, at one calendar day</td><td>cell</td><td>recurring seasonal anomalies (late frosts, monsoon onset) → FD, ID, GSL</td></tr>
+<tr><td><b>Same month, earlier years</b></td><td>mean score of this month in past years</td><td>months × years</td><td>cell</td><td>seasonal-scale regimes → SU, TR, R10mm</td></tr>
+<tr><td><b>2/4/10-y running means</b></td><td>average score over the past 2, 4, 10 years</td><td>interannual → decadal</td><td>cell</td><td>slow background states (ENSO-like, decadal swings) that tilt all indices</td></tr>
+<tr><td><b>2/4/10-y strided lags</b></td><td>score on this day 2, 4, 10 years ago</td><td>sparse echoes</td><td>cell</td><td>periodicities at those exact lags (if any; the pool decides)</td></tr>
+<tr><td><b>Cloud</b></td><td>yesterday's whole map, moved by (u,v), scaled by g, plus genesis</td><td>days</td><td>whole globe incl. ocean</td><td>heat domes / rain bands that arrive and linger → TXx, WSDI, Rx5day, R95p</td></tr>
+<tr><td><b>Forced marginals</b></td><td>emulated global temperature Ĝ (+ aerosols)</td><td>years → century</td><td>cell</td><td>the levels and tails of every index (the climate change itself)</td></tr>
+</table>
+<p class="mute" style="font-size:13px">Fitted per cell, shrunk toward the AR6 region (stable where data is thin). Pooling weights per region × season, chosen by how well
+the pooled forecast predicts held-out <i>training</i> days. The cloud's (u,v,g) are estimated per time window — swept over rolling day windows,
+seasons, seasons per region and multi-month windows.</p>
+
+<h2>Two ways to pool the experts</h2>
+<div class="two">
+  <div class="panel"><canvas id="pool" width="460" height="170" style="width:100%"></canvas>
+    <div class="ctl"><label>weight on expert A <input id="pw" type="range" min="0" max="1" step="0.05" value="0.5"></label></div></div>
+  <div>
+    <p><b style="color:#7c3aed">Log-linear pool</b> (product of experts): multiply the densities with weights. Gaussian experts give one Gaussian
+    whose mean is a precision-weighted average — <b>sharper</b>, and every expert's memory acts every day, so spells survive.</p>
+    <p><b style="color:#0f766e">Linear pool</b> (mixture): each day pick one expert with probability w. <b>Wider</b>, never over-confident, but
+    if the persistence expert is picked only part of the time, heatwaves break up. Both are built and screened.</p>
+  </div>
+</div>
+
+<h2>Arms so far — every pipeline and knob we ran (SSP1-2.6 held out unless noted)</h2>
+<p class="mute" style="font-size:13px">Score = rnNSE on held-out SSP1-2.6 (higher is better). Best so far 0.0439 (submitted, LB 0.09874).
+Updated after every scored arm. 3-fold = SSP1-2.6 / SSP3-7.0 / SSP5-8.5.</p>
+<table id="arms">
+<tr><th>arm</th><th>family</th><th>what it changes</th><th>SSP1-2.6</th><th>3-fold mean</th><th>reading</th></tr>
+<tr><td><code>mvx_reg_llp_qse_stat</code> (every 8th cell)</td><td>mvx</td><td>value mapping v2: dense real quantiles + forced change</td><td>−0.0309 subset · <b>−0.0289 full fold</b> <span class="mute">(qshift 0.0416 same cells)</span></td><td>—</td><td>rain intensity better; spells (CDD −0.24, CWD −0.17) and TXx (−0.18) still collapse</td></tr>
+<tr><td><code>mvx_hseq_qse</code> (every 8th cell)</td><td>mvx diagnostic / legal arm</td><td>real historical weather sequences through the same mapping</td><td>0.0210</td><td>—</td><td>spells and TXx recover → <b>~0.052 of the gap is the simulator, ~0.021 the mapping</b></td></tr>
+<tr><td><code>mvx_oracle_qse</code></td><td>check (analysis only)</td><td>real data → latent → back, scored</td><td>0.990 <span class="mute">(SSP3-7.0)</span></td><td>—</td><td>scoring chain sound</td></tr>
+<tr><td><code>…_mc2 / _cdtr / _txd / _qsn</code></td><td>mvx</td><td>wet/dry Markov chain · DTR conditional on tas · direct tasmax/tasmin · Ĝ-near reference</td><td>building</td><td>—</td><td>targets: P(wet|wet) 0.535 → 0.63; TXx−max(tas) 4.11 → 3.64 K; rain intensity</td></tr>
+<tr><td><code>mvx_reg_llp_qse_stat_txd</code> (every 8th cell)</td><td>mvx</td><td>tasmax/tasmin from their own distributions (not tas ± DTR)</td><td>−0.0053 <span class="mute">(qshift 0.0416 same cells)</span></td><td>—</td><td>+0.026 over qse: TXx −0.177→−0.043, TNn −0.114→−0.044; rain unchanged</td></tr>
+<tr><td><code>mvx_reg_llp_qse_stat_mc2</code> (every 8th cell)</td><td>mvx</td><td>wet/dry day chain remembering 2 days, tuned to the forced wet fraction</td><td>−0.0097 <span class="mute">(qshift 0.0416 same cells)</span></td><td>—</td><td>+0.021 over qse: CDD −0.241→−0.064, CWD −0.167→−0.028; wet-after-wet 0.642 (truth 0.635)</td></tr>
+<tr><td><code>mvx_reg_llp_qse_stat_mc2_txd</code> (every 8th cell)</td><td>mvx</td><td>both simulator fixes: tasmax/tasmin direct + 2-day wet/dry chain</td><td><b>+0.0158</b> subset · <b>+0.0182 full fold</b> <span class="mute">(qshift 0.0416 same cells)</span></td><td>—</td><td>fixes add up (predicted 0.0161); first positive full-fold mvx</td></tr>
+<tr><td><code>mvx_reg_llp_qse_stat_txd_cdtr</code> (every 8th cell)</td><td>mvx</td><td>+ tasmax/tasmin curves per fifth of the tas range</td><td>−0.0139 <span class="mute">(txd −0.0053)</span></td><td>—</td><td>worse: tail curves too noisy with 5 bins; v2 = fewer/smoothed bins</td></tr>
+<tr><td><code>mvx_hseq_qsnk90</code> (every 8th cell)</td><td>mvx replay</td><td>reference = 90 closest-temperature years, smooth weights</td><td>0.0240 <span class="mute">(qse 0.0210, qsn v1 0.0162)</span></td><td>—</td><td>best mapping so far; rain-intensity bias down without extra noise</td></tr>
+<tr><td><code>mvx_reg_llp_qsnk90_stat_mc2_txd</code> (every 8th cell)</td><td>mvx</td><td>both simulator fixes + reference from the 90 closest-temperature years</td><td><b>+0.0190</b> <span class="mute">(qshift 0.0416 same cells)</span></td><td>—</td><td>best mvx so far: all rain indices better; TXx worse (−0.043→−0.076) → next: this reference for rain only</td></tr>
+<tr><td><code>mvx_hyb_…_mc2_txd_cy4</code> (every 8th cell)</td><td>mvx hybrid</td><td>moving cloud as an extra forecaster</td><td>0.0056 <span class="mute">(reg 0.0158)</span></td><td>—</td><td>worse: the cloud's 1-day forecast dilutes the temperature memory (lag-5 0.07 vs truth 0.23); v2 and a residual-cloud formulation next</td></tr>
+<tr><td><code>mvx_reg_llp_qse_pqsnk90i_stat_mc3_oyd05_txd_ptl</code> (every 8th cell)</td><td>mvx</td><td>combo 2: qse temperatures + closest-temperature-years rain + 3-day wet/dry chain + rain-onset year tilt + direct tasmax/tasmin + rain tail</td><td><b>+0.0203</b> subset · <b>+0.0231 full fold</b> <span class="mute">(qshift 0.0416 same cells; best 0.0439 full)</span></td><td>—</td><td>best mvx sim (full fold −0.021 vs best); spells fixed; gap now = temperature extremes dynamics + multi-day rain totals</td></tr>
+<tr><td>coupling check</td><td>diagnostic</td><td>tasmin/tasmax vs tas in the simulator</td><td>—</td><td>—</td><td>tasmin drifts from tas (gap persistence 0.73 vs 0.22; clamp binds on 14% of days) → <code>_tcpl</code> / <code>_tndtr</code></td></tr>
+<tr><td><code>…_txd_tcpl_…</code> (every 8th cell)</td><td>mvx</td><td>tasmax/tasmin tied to today's tas (couple then map)</td><td>+0.0196 <span class="mute">(combo 2 0.0203)</span></td><td>—</td><td>coupling targets met (corr 0.939 vs 0.944, clamp 14%→4%); cold side better (CSDI, TNn spread), TXx/WSDI worse → <code>_tcpln</code></td></tr>
+<tr><td><code>…_tndtr_…</code> / <code>…_tndtr_tcpl_…</code></td><td>mvx</td><td>tasmin = tas − daily half-range</td><td>+0.0081 / +0.0142</td><td>—</td><td>parked: TNn tail follows the range's distribution (TNn −0.117 / −0.095)</td></tr>
+<tr><td>low-frequency check</td><td>diagnostic</td><td>variance of seasonal/annual means</td><td>—</td><td>—</td><td>sim annual-mean variance half of truth (0.018 vs 0.034); daily tail memory already right → <code>_ty</code> (slow seasonal tilt, ρ 0.86)</td></tr>
+<tr><td>Optuna wet/dry block</td><td>tuning (in-sample proxy)</td><td>60 trials of chain order, tilt, prior, month vs season</td><td>—</td><td>—</td><td>monthly transitions win (2.30 vs 2.60 for combo 2's setting) → <code>_om</code> screen running</td></tr>
+<tr><td><code>…_txd_tcpln_…</code> (every 8th cell)</td><td>mvx</td><td>only tasmin tied to today's tas; tasmax keeps its own memory</td><td><b>+0.0209</b> <span class="mute">(combo 2 0.0203)</span></td><td>—</td><td>best subset sim: CSDI +0.014, TR +0.003, tasmax side unchanged; FD −0.009 → new temperature base</td></tr>
+<tr><td><code>…_mc3om_oyd055_…</code> (every 8th cell)</td><td>mvx</td><td>wet/dry transitions per month (Optuna winner)</td><td>+0.0203 <span class="mute">(combo 2 0.0203)</span></td><td>—</td><td>in-sample gain did not transfer: CWD +0.005, CDD −0.005 (more spread) → v2 smooth the monthly cycle</td></tr>
+<tr><td><code>mvx_hyb_…_clt</code> (every 8th cell)</td><td>mvx hybrid v2</td><td>cloud forecaster for temperatures only</td><td>+0.0134 <span class="mute">(v1 0.0056, combo 2 0.0203)</span></td><td>—</td><td>rain fixed (= combo 2); temperatures still hurt (ID −0.040, WSDI −0.025): cloud adds per-cell mean error → v3 <code>_cla</code> cloud anomalies only</td></tr>
+<tr><td><code>…_txd_ty_…</code> (every 8th cell)</td><td>mvx</td><td>slow seasonal warm/cold tilt on temperatures (year-to-year variability)</td><td>+0.0194 <span class="mute">(combo 2 0.0203)</span></td><td>—</td><td>TXx +0.024 (biggest single-index gain), TNn +0.004; CSDI −0.027, WSDI −0.009 → combine with <code>_tcpln</code>, or tilt tasmax only</td></tr>
+<tr><td><code>…_txd_tcpln_ty2_…</code> (every 8th cell)</td><td>mvx</td><td>corrected year-to-year tilt (~0.19) on the <code>_tcpln</code> base</td><td>+0.0198 <span class="mute">(tcpln 0.0209; v1 tilt 0.0207)</span></td><td>—</td><td>bigger tilt: TXx gain same (+0.024), cold/warm spells worse (CSDI −0.014) → tilt on tasmax only (<code>_tyx2</code>), n200 noise test</td></tr>
+<tr><td><code>…_txd_tcpln_tyx2_…</code> (every 8th cell)</td><td>mvx</td><td>year-to-year tilt on tasmax only</td><td>+0.0208 <span class="mute">(tcpln 0.0209)</span></td><td>—</td><td>cold side spared (CSDI unchanged); TXx +0.023 offset by warm spells −0.014 → test whether the spell loss is realization noise (n200)</td></tr>
+<tr><td><code>…_txd_tcpln_ty2_…_n200</code> (every 8th cell)</td><td>mvx</td><td>year-to-year tilt v2, 200 realizations instead of 100</td><td>+0.0220 <span class="mute">(same at n100 0.0198; tcpln n100 0.0209)</span></td><td>—</td><td>every index gains with more realizations, rain indices too (+0.002–0.003 each) → realization count matters; spell losses vs tcpln barely shrink → mostly not noise. Fair test: tcpln at n200 (running)</td></tr>
+<tr><td><code>…_kh109_…_tcpln_ptl98p4_pts0867_…</code> (every 8th cell)</td><td>mvx</td><td>rain tail from Optuna trial 34 (passed paired 5-seed in-sample check, 4.6 se)</td><td>+0.0211 <span class="mute">(tcpln 0.0209)</span></td><td>—</td><td>small, in the designed direction: SDII +0.003, R95p +0.0015; Rx5day −0.0015 (thinner tail lowers multi-day maxima) → next: tail objective with a multi-day-sum term</td></tr>
+<tr><td><code>…_txd_tcpln_…_n200</code> (every 8th cell)</td><td>mvx</td><td>best temperature base, 200 realizations (control)</td><td><b>+0.0228</b> <span class="mute">(n100 0.0209)</span></td><td>—</td><td>new best subset. More realizations help every index (+0.002 total). vs _ty2 at equal n: _ty2 −0.0008 → tilt's spell losses are structural, not noise. n400 running</td></tr>
+<tr><td><code>…_kh109_…_tcpln_ptl98p4_pts093_…</code> (every 8th cell)</td><td>mvx</td><td>trial-34 rain tail, tail scale 0.93 instead of 0.867</td><td>+0.0212 <span class="mute">(0.867: 0.0211; tcpln 0.0209)</span></td><td>—</td><td>Rx5day back to base, SDII +0.0024, R95p +0.0013 kept → the Rx5day loss was the thin tail. Small but clean gain; candidate rain setting</td></tr>
+<tr><td><code>mvx_hyb_…_tcpln_ptl_clt_cla_cy4_…</code> (every 8th cell)</td><td>mvx hybrid</td><td>hybrid v3: cloud adds anomalies only, on the _tcpln base</td><td>+0.0159 <span class="mute">(v2 0.0134; tcpln 0.0209)</span></td><td>—</td><td>better than v2; cloud acts on temperature only here; it wins 1-day likelihood but simulated persistence drops (lag-1 0.687 vs 0.705) → WSDI −0.033, TXx −0.014 → v4: cloud weight ×0.3 on temperature</td></tr>
+<tr><td><code>…_tcpln_tyx2_tyg1p88_…</code> (every 8th cell)</td><td>mvx</td><td>year tilt on tasmax, only on days above p97</td><td>+0.0207 <span class="mute">(tcpln 0.0209)</span></td><td>—</td><td>spells untouched (as designed) but TXx gain gone → the ungated TXx gain was a level effect of the variance shrink, not year-to-year variance. Next: gated + shrink (_tygs)</td></tr>
+<tr><td><code>…_txd_tcpln_…_n400</code> (every 8th cell)</td><td>mvx</td><td>best temperature base, 400 realizations</td><td><b>+0.0239</b> <span class="mute">(n200 0.0228, n100 0.0209)</span></td><td>—</td><td>gain halves per doubling → score ≈ 0.0250 − 0.44/R; the n50 submission file is ≈0.005 below its n100 config (estimate). Future files: n≥200</td></tr>
+<tr><td><code>…_tcpln_tyx2_tygs1p88_…</code> (every 8th cell)</td><td>mvx</td><td>year tilt + its shrink, on tasmax days above p97 only</td><td><b>+0.0222</b> <span class="mute">(tcpln n100 0.0209)</span></td><td>—</td><td>best n100 subset: TXx +0.020 with spells untouched. Next: same on tasmin's cold tail for TNn (_tygsm)</td></tr>
+<tr><td><code>…_kh109_…_tcpln_ptl98p4_pts093_n200_…</code> (every 8th cell)</td><td>mvx</td><td>scale-0.93 rain tail at 200 realizations</td><td>+0.0232 <span class="mute">(tcpln n200 0.0228)</span></td><td>—</td><td>rain-tail gain holds at n200 (+0.0004), all six rain indices ≥ 0 → adopted for the combination</td></tr>
+<tr><td><code>…_txd_tcpln_ptl_anti_n100_…</code> (every 8th cell)</td><td>mvx</td><td>antithetic latent noise (pairs z, −z), 100 realizations</td><td>+0.0216 <span class="mute">(plain n100 0.0209, n200 0.0228)</span></td><td>—</td><td>worth ≈1.3× realizations at the same cost; counts and rain gain, annual extremes (TXx/TNn) don't → free add-on</td></tr>
+<tr><td><code>…_tcpln_tymm2_tygsm1p88_…</code> (every 8th cell)</td><td>mvx</td><td>gated tilt + shrink on tasmax hot tail AND tasmin cold tail</td><td>+0.0222 <span class="mute">(tasmax-only 0.0222)</span></td><td>—</td><td>no TNn gain: TNn's error is a per-cell climatology spread (0.69 vs qshift 0.37), not year-to-year variance → next: map where TNn's level error sits</td></tr>
+<tr><td><code>…_kh109_…_tcpln_tyx2_tygs1p88_ptl98p4_pts093_n200_…</code> (every 8th cell) — combo4</td><td>mvx</td><td>_tcpln + gated tilt with shrink + scale-0.93 rain tail, 200 realizations</td><td><b>+0.0245</b> <span class="mute">(tcpln n200 0.0228)</span></td><td>—</td><td>gains add exactly (+0.0013 + 0.0004); best subset mvx. Next: + antithetic, then full fold</td></tr>
+<tr><td><code>…_tygs1p88_ptl98p4_pts093_anti_n200_…</code> (every 8th cell) — combo4 + anti</td><td>mvx</td><td>combo4 with antithetic draws, 200 realizations</td><td><b>+0.0246</b> <span class="mute">(combo4 0.0245)</span></td><td>—</td><td>antithetic adds little at 200 realizations (+0.0001), but costs nothing → this config goes to the full SSP1-2.6 fold</td></tr>
+<tr><td><code>…_txd_tcpln_lv15_…</code> (every 8th cell)</td><td>mvx</td><td>15 forced quantile levels (down to p0.5) instead of 7</td><td>+0.0208 <span class="mute">(tcpln 0.0209)</span></td><td>—</td><td>TNn's northern cold bias unchanged → not the forced warming of the coldest levels. In-sample recon shows it too (−0.3…−0.6 K, NH winter daily sd 2–4 % too wide) → a simulation-side cause</td></tr>
+<tr><td><code>mvx_hyb_…_tcpln_ptl_clt_clw0p3_cla_cy4_n100_…</code> (every 8th cell) — hyb v4</td><td>mvx hybrid</td><td>cloud expert's temperature weight ×0.3</td><td>−0.0138 <span class="mute">(hyb v3 0.0159)</span></td><td>—</td><td>plumbing: cutting one weight in log-linear pooling also widened the pooled variance (TXx −0.24). v5 renormalizes (<code>_clwn</code>)</td></tr>
+<tr><td><code>…_tcpln_tymm2_tygsu1p88_…_anti_n200_…</code> (every 8th cell) — <code>_tygu</code></td><td>mvx</td><td>combo4 + ungated whole-winter shift on the tasmin slot</td><td>+0.0245 <span class="mute">(combo4+anti 0.0246)</span></td><td>—</td><td>null; under _tcpln that slot is the residual after tas, so the shift was tiny. Next: the shift on tas in winter (<code>_tydjf</code>)</td></tr>
+<tr><td><code>…_tcpln_ty2_tydjf_tygst1p88_…_anti_n200_…</code> (every 8th cell) — <code>_tydjf</code></td><td>mvx</td><td>combo4 + whole-winter shift on tas (Dec–Feb)</td><td>+0.0244 <span class="mute">(combo4+anti 0.0246)</span></td><td>—</td><td>TNn's northern cold bias shrank (−0.75 → −0.62 K early) but ice days paid; TNn bias is a small lever</td></tr>
+<tr><td><code>mvx_hyb_…_clt_clwn0p3_cla_cy4_n100_…</code> (every 8th cell) — hyb v5</td><td>mvx hybrid</td><td>cloud temperature weight ×0.3 with pooled precision kept</td><td>+0.0168 <span class="mute">(v3 0.0159, _tcpln 0.0209)</span></td><td>—</td><td>v4's collapse fixed; still costs warm/cold spells vs the plain AR experts</td></tr>
+<tr><td><code>…_tcpln_rf1950_tyx2_tygs1p88_…_anti_n200_…</code> (every 8th cell)</td><td>mvx</td><td>temperature reference curve from 65 years (1950–2014) instead of 30</td><td>+0.0244 <span class="mute">(combo4+anti 0.0246)</span></td><td>—</td><td>cell-to-cell index errors did not shrink → not sampling noise in the reference curve</td></tr>
+<tr><td><code>…_tcpln_tyx2_tygs1p88_ptl98p4_pts093_anti_n200_…</code> — <b>FULL fold</b></td><td>mvx</td><td>combo4 + antithetic, 200 realizations, all SSP1-2.6 cells</td><td><b>+0.0272</b> <span class="mute">(combo2 full 0.0231; best 0.0439)</span></td><td>—</td><td>+0.004 over the uploaded config; subset tracks the full fold (+0.0026). Not within 0.002 of the best → no 3-fold</td></tr>
+<tr><td><code>…_tcpln_rf1900_tyx2_…_anti_n200_…</code> (every 8th cell)</td><td>mvx</td><td>temperature reference curve from 115 years (1900–2014)</td><td>+0.0241 <span class="mute">(65 y 0.0244, 30 y 0.0246)</span></td><td>—</td><td>confirms: more reference years do not cut the per-cell errors; keep 1985–2014</td></tr>
+<tr><td><code>…_tcpln_tyx2_tygs1p88_ptl98p4_pts093_anti_n100_…</code> (every 8th cell)</td><td>mvx</td><td>combo4 + antithetic at 100 realizations: the control for the flow-matching run</td><td>+0.0231 <span class="mute">(n200 0.0246)</span></td><td>—</td><td>the bar the flow has to beat (same seed and flags, Gaussian draw instead of the flow)</td></tr>
+<tr><td><code>…_anti_fm128e30h8_n100_…</code> (every 8th cell)</td><td>mvx + flow matching</td><td>daily innovation drawn from a conditional flow (MLP 128, 30 epochs, 8 Heun steps, GPU), conditioned on the experts' views</td><td>+0.0111 <span class="mute">(control 0.0231)</span></td><td>—</td><td>v1 plumbing run: per-cell climatology errors grow on every index; next version makes the flow preserve each cell's margin</td></tr>
+<tr><td><code>…_anti_fm128e30h8nc_n100_…</code> (every 8th cell)</td><td>mvx + flow matching</td><td>same flow, conditioning removed (ablation)</td><td>+0.0150 <span class="mute">(control 0.0231)</span></td><td>—</td><td>the pooled non-Gaussian shape itself hurts (TNn −0.10); conditioning helps TNn but adds error elsewhere</td></tr>
+<tr><td><code>…_anti_fm128e30h8w_n100_…</code> (every 8th cell)</td><td>mvx + flow matching v2</td><td>flow models the residual after removing each region's correlations; sees per-cell sd/skew</td><td>+0.0023 <span class="mute">(control 0.0231)</span></td><td>—</td><td>more per-cell information → more per-cell drift: the flow shifts conditional means, which compound through the daily recursion. v3 moment-matches the draw</td></tr>
+<tr><td><code>…_anti_fm128e30h8m_n100_…</code> (every 8th cell)</td><td>mvx + flow v3</td><td>v1 flow, draw standardized over the 100 realizations per cell-day</td><td>+0.0174 <span class="mute">(control 0.0231)</span></td><td>—</td><td>temperature climatology drift gone; remaining loss is the spell indices CSDI/WSDI</td></tr>
+<tr><td><code>…_anti_fm128e30h8wm_n100_…</code> (every 8th cell)</td><td>mvx + flow v3</td><td>v2 flow (whitened, per-cell features) + standardized draw</td><td>+0.0093 <span class="mute">(control 0.0231)</span></td><td>—</td><td>temperatures fixed, rain extremes still drift: the rain tail shape must stay Gaussian</td></tr>
+<tr><td><code>…_anti_fm128e30h8r_n100_…</code> (every 8th cell)</td><td>mvx + flow v4</td><td>v1 flow, draw rank-Gaussianized over realizations (exact Gaussian margins)</td><td>+0.0153 <span class="mute">(control 0.0231)</span></td><td>—</td><td>drift comes from state feedback: conditioned flows raise 5-day persistence 0.085 → 0.11–0.12. Flow matching belongs at the sequence level (diffgen)</td></tr>
+<tr><td><code>…_anti_fm128e30h8i_n100_…</code> (every 8th cell)</td><td>mvx + flow v5</td><td>flow trained on full-fit views and residuals (as in the simulator)</td><td>+0.0099 <span class="mute">(control 0.0231)</span></td><td>—</td><td>persistence still too high: the view → residual link is real, not CV noise</td></tr>
+<tr><td><code>…_anti_fm128e30h8mi_n100_…</code> (every 8th cell)</td><td>mvx + flow v5</td><td>v5 + draw standardized over realizations</td><td><b>+0.0189</b> <span class="mute">(control 0.0231)</span></td><td>—</td><td>best flow: per-cell temperature errors below the control; loss is all spell length (CSDI/WSDI). v7 orthogonalizes the draw to the state</td></tr>
+<tr><td><code>…_anti_fm128e30h8ncr_n100_…</code> (every 8th cell)</td><td>mvx + flow v6</td><td>flow with no conditioning, draw rank-Gaussianized: learned non-Gaussian same-day dependence between the 4 variables only</td><td><b>+0.0236</b> <span class="mute">(control 0.0231)</span></td><td>—</td><td>first flow at/above the control (TNn +0.007, TXx +0.005; Rx5day −0.008); within noise — n200 and paired seed check queued</td></tr>
+<tr><td><code>…_anti_fm128e30h8mio_n100_…</code> (every 8th cell)</td><td>mvx + flow v7</td><td>v5 + standardized draw + draw decoupled (linearly) from the pooled mean</td><td>+0.0224 <span class="mute">(control 0.0231 / 0.0228)</span></td><td>—</td><td>conditioned flow now within 0.0005 of the control: better TXx/TNn/ID/Rx5day, still loses CSDI/WSDI (5-day persistence 0.108 vs 0.085)</td></tr>
+<tr><td><code>…_anti_n100_…_s1</code> (every 8th cell)</td><td>mvx (control, seed 1)</td><td>Gaussian control with a different seed</td><td>+0.0228 <span class="mute">(seed 0 0.0231)</span></td><td>—</td><td>seed noise ≈ 0.0003 at 100 realizations</td></tr>
+<tr><td><code>…_anti_fm128e30h8ncr_n100_…_s1</code> (every 8th cell)</td><td>mvx + flow v6, seed 1</td><td>v6 repeated with a different seed</td><td><b>+0.0236</b> <span class="mute">(paired control 0.0228)</span></td><td>—</td><td>+0.0008 (seed 0: +0.0005): a small but consistent gain, TNn +0.008 and TXx +0.005 both seeds</td></tr>
+<tr><td><code>…_anti_fm128e30h8ncrt_n100_…</code> s0 / s1 (every 8th cell)</td><td>mvx + flow (temperatures only)</td><td>state-free flow, rank-Gaussianized, applied to tas / tasmax / tasmin; rain keeps the Gaussian draw</td><td><b>+0.0239 / +0.0238</b> <span class="mute">(paired controls 0.0231 / 0.0228)</span></td><td>—</td><td><b>+0.0008 / +0.0011 over the paired controls — best mvx so far</b>; rain back to the control, TNn/TXx gains kept. Full fold running</td></tr>
+<tr><td><code>…_anti_fm128e30h8ncr_n200_…</code> (every 8th cell)</td><td>mvx + flow v6</td><td>v6 at 200 realizations</td><td><b>+0.0255</b> <span class="mute">(combo4+anti n200 0.0246)</span></td><td>—</td><td>+0.0009 at n200: the flow gain holds at higher realization count; best mvx subset score</td></tr>
+<tr><td><code>…_anti_fm256e60h8ncrt_n100_…</code> (every 8th cell)</td><td>mvx + flow (temperatures only)</td><td>same as the temperature-only flow, network 256 wide, 60 epochs</td><td>+0.0239 <span class="mute">(128-wide 0.0239)</span></td><td>—</td><td>identical to the small network on every index — suggests the rank step, not the flow, carries the gain; control `_rket` queued</td></tr>
+<tr><td><code>…_anti_ccop200_n100_…</code> s0 / s1 (every 8th cell)</td><td>mvx + per-cell covariance</td><td>same-day correlation of the 4 variables per cell and season, shrunk toward the region's (k = 200); exact Gaussian sampling</td><td>+0.0229 / +0.0226 <span class="mute">(paired controls 0.0231 / 0.0228)</span></td><td>—</td><td>−0.0002 on both seeds: null. The regional correlation already captures what matters for the score</td></tr>
+<tr><td><code>…_anti_rket_n100_…</code> s0 / s1 (every 8th cell)</td><td>mvx + rank step (no flow)</td><td>plain Gaussian draw, rank-Gaussianized over the 100 realizations for tas / tasmax / tasmin (exact N(0,1) margins per cell-day)</td><td><b>+0.0235 / +0.0238</b> <span class="mute">(controls 0.0231 / 0.0228; temps-only flow 0.0239 / 0.0238)</span></td><td>—</td><td>rank step alone +0.0007 (mean of seeds); the flow adds only +0.0002 more (noise level), except TNn (+0.005 with the flow on both seeds). Cheap default: no GPU, no training</td></tr>
+<tr><td><code>…_anti_rke_n100_…</code> s0 (every 8th cell)</td><td>mvx + rank step, all variables</td><td>plain Gaussian draw rank-Gaussianized over realizations for all 4 variables incl. pr</td><td>+0.0232 / +0.0235 (s0 / s1) <span class="mute">(controls 0.0231 / 0.0228; temps-only rank 0.0235 / 0.0238)</span></td><td>—</td><td>ranking pr costs Rx5day (−0.0431 vs −0.0348): keep the rank step temps-only</td></tr>
+<tr><td><code>…_anti_rket_n200_…</code> (every 8th cell)</td><td>mvx + rank step (no flow), 200 realizations</td><td>the temperature rank step at 200 realizations</td><td>+0.0248 <span class="mute">(no rank step 0.0246; flow v6 0.0255)</span></td><td>—</td><td>rank step adds only +0.0002 at 200 realizations (it was +0.0004 / +0.0010 at 100): it is variance reduction, which shrinks as R grows. TXx +0.003, TNn +0.001, but FD / ID −0.001 / −0.002. Flow v6 stays +0.0007 ahead (TNn +0.006, TR +0.002), so the flow carries real value beyond ranking at 200</td></tr>
+<tr><td><code>…_anti_mf30_n100_…</code> (every 32nd cell, 218 cells)</td><td>mvx + rain memory flow</td><td>the rain random kick drawn from a TrajDiT-style flow conditioned on the past 30 days of all 4 latents + today's temperature kicks</td><td>+0.0155 <span class="mute">(same cells, no memory flow 0.0229)</span></td><td>—</td><td><b>Timing fixed, amounts broken.</b> Heavy-rain persistence (1 % tail) moves from 0.056–0.058 to 0.099–0.107 against truth 0.095–0.099 (gap closed within noise). But wet-day amounts drop ~4 % with a cell-dependent bias, so R95p / SDII / R10mm lose 0.03 each. Moment-matched version (<code>_mf30m</code>) running</td></tr>
+<tr><td><code>…_anti_rket_mf30_n100_…</code> (every 8th cell)</td><td>mvx + rank step + rain memory flow</td><td>temperature rank step + rain kick from the 30-day memory flow</td><td>+0.0211 <span class="mute">(rank step alone 0.0235)</span></td><td>—</td><td>−0.0024, all in rain amounts (R10mm −0.010, Rx5day −0.011, R95p −0.007, SDII −0.007); temperatures unchanged. The flow is calibrated on its training data, so the cause is the simulator feeding it a differently-meaning rain history; fixed version <code>_mf30c</code> running</td></tr>
+<tr><td><code>…_anti_fm128e30h8ncrt_n200_…</code> (<b>full fold</b>)</td><td>mvx + flow on temperatures + rank step</td><td>temperature-only flow, rank-Gaussianized over 200 realizations</td><td><b>+0.0280</b> <span class="mute">(no flow 0.0272)</span></td><td>—</td><td>+0.0008 overall (hard +0.0012, typical +0.0005) — the subset gain holds on the full fold. Best mvx full-fold number; still −0.016 below gmtsm21</td></tr>
+<tr><td><code>…_anti_rket_mf30m_n100_…</code> (every 8th cell)</td><td>mvx + rank step + rain memory flow, moment-matched</td><td>as <code>_mf30</code>, rain draw rescaled to mean 0 / sd 1 per cell-day across realizations</td><td>+0.0226 <span class="mute">(rank step alone 0.0235; unmatched 0.0211)</span></td><td>—</td><td>moment matching fixes the rain-amount loss (SDII now better than without memory). What is left is Rx5day (−0.045 vs −0.035): its bias flips from too dry (−2.4 mm) to too wet (+0.9 mm) and varies more across cells — multi-day wet spells now accumulate too much</td></tr>
+<tr><td><code>…_anti_hs_n100_…</code> (every 32nd cell, 218 cells)</td><td>mvx + state-dependent temperature spread</td><td>tomorrow's temperature kick spread = sqrt((1 + a z²_yesterday) / (1 + a E[z²])), a ≈ 0.11–0.19 fitted per region × season</td><td>+0.0165 <span class="mute">(same cells without it 0.0229)</span></td><td>—</td><td>extreme-day persistence moves 15–40 % toward the truth (tasmin cold DJF gap −0.159 → −0.136), lag-1 / lag-3 unchanged — but fatter tails make annual extremes too extreme (TXx −0.060 vs −0.024, TNn −0.066 vs −0.057). Rank-step version <code>_rket_hs</code> tests whether fixing the margins keeps the persistence gain</td></tr>
+<tr><td><code>…_anti_rket_hs_n100_…</code> (every 8th cell)</td><td>mvx + rank step + state-dependent temperature spread</td><td>as <code>_hs</code>, with the temperature rank step</td><td>+0.0194 <span class="mute">(rank step alone 0.0235)</span></td><td>—</td><td>the rank step does not rescue it (TXx −0.035 vs −0.016): the fat tails build up in the latent through the dynamics, not in the kicks. In the real data extremes also revert slightly faster in the mean; <code>_hsm</code> adds that term</td></tr>
+<tr><td><code>…_anti_hsm_n100_…</code> (every 32nd cell, 218 cells)</td><td>mvx + spread + faster reversion of extremes</td><td>as <code>_hs</code> plus b·z|z| on yesterday's latent (b ≈ −0.01…−0.05, fitted)</td><td>+0.0132 <span class="mute">(<code>_hs</code> 0.0165; none 0.0229)</span></td><td>—</td><td>the reversion term cancels the persistence gain almost exactly and warm spells become too short (WSDI −0.034 vs +0.013). A lag-1 noise model cannot make extremes build up over several days; temperature persistence parked behind the rain-memory arms and the per-cell climatology gap (user's call)</td></tr>
+<tr><td><code>…_anti_rket_hsm_n100_…</code> (every 8th cell)</td><td>mvx + rank step + spread + faster reversion</td><td>as <code>_hsm</code>, with the temperature rank step</td><td>+0.0182 <span class="mute">(rank step alone 0.0235; <code>_rket_hs</code> 0.0194)</span></td><td>—</td><td>warm spells too short (WSDI −0.033 vs +0.007), frost / ice days off. Fourth temperature-persistence formulation below its control</td></tr>
+<tr><td><code>…_anti_rket_mf30c_n100_…</code> (every 8th cell)</td><td>mvx + rank step + rain memory flow, consistent history</td><td>memory window reads rain history coded as in training (wet above / dry below the threshold, from the occurrence chain)</td><td>+0.0207 <span class="mute">(unfixed 0.0211; rescaled 0.0226; rank step alone 0.0235)</span></td><td>—</td><td>flips the rain-amount bias from too low to too high (R95p early +8.7, Rx5day +3.3 mm): the mismatch matters, but the 5-day overshoot is not caused by it — the flow persists heavy rain even more. Half-weight version next</td></tr>
+<tr><td><code>…_anti_rket_mf30mw0p5_n100_…</code> (every 8th cell)</td><td>mvx + rank step + rain memory flow, half weight</td><td>rain kick = √0.5·memory-flow draw + √0.5·copula draw, moment-matched</td><td><b>+0.0233</b> <span class="mute">(rank step alone 0.0235; weight 1 0.0226)</span></td><td>—</td><td>first memory arm at parity: Rx5day mean bias fixed (−2.4 → +0.1 mm) and SDII better, but Rx5day still scatters more across cells (6.5 vs 5.7). Weight 0.25 next</td></tr>
+<tr><td><code>…_anti_rket_mf30mw0p25_n100_…</code> (every 8th cell)</td><td>mvx + rank step + rain memory flow, quarter weight</td><td>rain kick = √0.25·memory-flow draw + √0.75·copula draw, moment-matched</td><td>+0.0235 <span class="mute">(rank step alone 0.0235; w 0.5 0.0233; w 1 0.0226)</span></td><td>—</td><td>score curve over the weight is monotone and flat near 0: the memory fixes the Rx5day mean bias but adds per-cell scatter, net zero. Next: one memory model for wet-day intensity (<code>_mfi</code>)</td></tr>
+<tr><td><code>…_anti_rket_mf30mw0p5_n100_…_s1</code> (every 8th cell)</td><td>half-weight rain memory flow, seed 1</td><td>same as seed 0</td><td>+0.0229 <span class="mute">(rank step alone seed 1 0.0238; pair mean −0.0006)</span></td><td>—</td><td>both seeds slightly below the control: Rx5day mean bias fixed, per-cell scatter wider. Next formulation <code>_mf30i</code> running</td></tr>
+<tr><td><code>…_anti_rket_mf30i_n100_…</code> (every 8th cell)</td><td>mvx + rank step + one memory model for wet-day rain amounts</td><td>on chain-wet days the rain amount rank is drawn by a flow on 30 days of history (latents + wet flags) + today's temperatures, replacing mvx's rain draw</td><td>−0.0275 <span class="mute">(rank step alone 0.0235)</span></td><td>—</td><td>defect, not a verdict: wet-day amounts too low (SDII −0.6 mm/day). The flow learned history <i>together with</i> wet-day temperatures; in the simulator the wet/dry chain is independent of temperature, which biases the draws by −0.12 sd. Fixed version without same-day temperatures (<code>_mf30ix</code>) running</td></tr>
+<tr><td><code>…_anti_rket_mf30i_n100_…_s1</code> (every 8th cell)</td><td>one memory model for wet-day rain amounts, seed 1</td><td>same as seed 0</td><td>−0.0246 <span class="mute">(rank step alone seed 1 0.0238)</span></td><td>—</td><td>replicates the seed-0 defect (rain amounts too low by the same amount): confirms the cause, not the idea. Fix <code>_mf30ix</code> running</td></tr>
+<tr><td><code>…_anti_rket_mf30ix_n100_…</code> (every 8th cell)</td><td>one memory model for wet-day rain amounts, without same-day temperatures</td><td>as <code>_mf30i</code>, conditioned on the 30-day history + day of year only</td><td>+0.0193 <span class="mute">(rank step alone 0.0235; <code>_mf30i</code> −0.0275)</span></td><td>—</td><td>the amount bias is fixed (SDII early −0.07 mm/day), but 5-day rain totals are too low (Rx5day early −6.8 mm). The model reproduces persistence on real histories, so the simulator's inputs (chain spell structure) are the suspect; dump run measuring it</td></tr>
+<tr><td><code>…_anti_rket_mf30ix_n100_…_s1</code> + dump (every 32nd cell)</td><td>one memory model for wet-day rain amounts, no same-day temperatures, seed 1</td><td>same as seed 0</td><td>+0.0176 <span class="mute">(rank step alone seed 1 0.0238; pair mean −0.0052)</span></td><td>—</td><td>dump: heavy-rain persistence <i>below</i> the baseline (lag-1 0.075 vs 0.089, truth 0.121), wet-day amounts 3–5 % low. The model is right on real histories, wrong on simulated ones; rain-only memory (<code>_mf30ixr</code>) next</td></tr>
+<tr><td><code>…_anti_rket_mf30ixr_n100_…</code> (every 8th cell)</td><td>one memory model for wet-day rain amounts, rain-only memory</td><td>as <code>_mf30ix</code>, but the 30-day window holds only the rain latent and wet flags (no temperature history)</td><td>+0.0198 <span class="mute">(rank step alone 0.0235; <code>_mf30ix</code> 0.0193)</span></td><td>—</td><td>5-day rain totals improve (early bias −6.8 → −3.6 mm) but wet-day amounts stay ~3 % light (SDII, R95p, R10mm below the control). Dump measuring persistence</td></tr>
+<tr><td><code>…_anti_mf30ixr_n100_…</code> dump (every 32nd cell)</td><td>rain-only memory model: persistence check</td><td>daily fields of 8 realizations on 218 cells</td><td>—</td><td>—</td><td>heavy-rain persistence lag 1 0.104 (truth 0.121, baseline 0.089) with lags 2–5 at truth: the memory now adds persistence without overshoot. Wet-day amounts 2–4 % light; moment-matched version running</td></tr>
+<tr><td><code>…_anti_rket_mf30ixrm_n100_…</code> (every 8th cell)</td><td>rain-only memory model for wet-day amounts, moment-matched</td><td>as <code>_mf30ixr</code>, then the drawn amount scores are standardised over the wet realizations of each cell-day</td><td><b>+0.0227</b> <span class="mute">(rank step alone 0.0235; <code>_mf30ixr</code> 0.0198)</span></td><td>—</td><td>amount deficit gone (SDII, R10mm at control); the remaining gap is Rx5day scattering more from cell to cell (7.9 vs 5.7) — the same signature the residual memory flow showed. Seed 1 next</td></tr>
+<tr><td><code>…_anti_rket_mf30ixrm_n100_…_s1</code> (every 8th cell)</td><td>rain-only memory model, moment-matched, seed 1</td><td>same as seed 0</td><td>+0.0229 <span class="mute">(rank step alone seed 1 0.0238; pair mean −0.0009)</span></td><td>—</td><td>both seeds just below the control; the gap is Rx5day per-cell scatter (8.3 vs 5.7)</td></tr>
+<tr><td><code>…_anti_rket_mf30ixrcfm_n100_…</code> (every 8th cell)</td><td>rain-only memory model + each cell's own persistence</td><td>as <code>_mf30ixrm</code>, conditioned also on the cell's training-scenario rain persistence (wet-wet lag-1 corr, P(wet|wet), wet fraction)</td><td><b>+0.0239</b> <span class="mute">(rank step alone 0.0235; <code>_mf30ixrm</code> 0.0227)</span></td><td>—</td><td>first memory version above its control: Rx5day better than the control (−0.031 vs −0.035) with less cell-to-cell scatter (4.9 vs 5.7). Seed 1 pending</td></tr>
+<tr><td><code>…_anti_rket_mf30ixrcfm_n100_…_s1</code> (every 8th cell)</td><td>rain-only memory + cell persistence, seed 1</td><td>same as seed 0</td><td>+0.0239 <span class="mute">(rank step alone seed 1 0.0238; pair mean +0.00025)</span></td><td>—</td><td>parity-to-slightly-above on both seeds; Rx5day better on both (−0.030 vs −0.034), very-wet-day totals slightly too high (R95p early +9). Version without moment matching next</td></tr>
+<tr><td><code>…_anti_rket_mf30ixrcf_n100_…</code> (every 8th cell)</td><td>memory + cell persistence, no rescaling</td><td>as <code>_mf30ixrcfm</code> without the per-cell-day moment matching</td><td>+0.0204 <span class="mute">(rank step alone 0.0235; with rescaling 0.0239)</span></td><td>—</td><td>amounts too light again (SDII, R10mm, R95p all low): rescaling is still needed. Its very-wet-day overshoot mirrors this undershoot</td></tr>
+<tr><td><code>…_anti_rket_mf30ixrcf_n100_…_s1</code> (every 8th cell)</td><td>memory + cell persistence, no rescaling, seed 1</td><td>same as seed 0</td><td>+0.0207 <span class="mute">(rank step alone seed 1 0.0238)</span></td><td>—</td><td>confirms seed 0: amounts too light without rescaling. Next: rank-based rescaling (<code>_mf30ixrcfq</code>)</td></tr>
+<tr><td><code>…_anti_rket_mf30ixrcfq_n100_…</code> s0 / s1 (every 8th cell)</td><td>memory + cell persistence, rank-score rescaling</td><td>per cell-day, wet realizations' draws replaced by exact normal scores of their ranks</td><td>+0.0225 / +0.0225 <span class="mute">(rank step alone 0.0235 / 0.0238; mean-sd rescaling 0.0239 / 0.0239)</span></td><td>—</td><td>rain amounts best of any arm (SDII, R95p, R10mm at or above control) but 5-day max rain much too dry (−5.7 mm): the flow's day-to-day dependence is too weak; the other rescaling hid it with a fat tail</td></tr>
+<tr><td><code>…_anti_rket_mf30ixrcflm_n100_…</code> / <code>…flq…</code> (every 8th cell, seed 0)</td><td>memory + cell persistence + <b>tomorrow's wet flag</b></td><td>the rain-amount model also sees whether tomorrow is wet (training: true flag; simulator: the wet/dry chain run one day ahead), so heavy days lead into wet spells as in the data (P(wet tomorrow) 0.56 → 0.77 light → heavy; the chain alone gave a flat 0.66–0.69)</td><td><b>+0.0246</b> (mean-sd rescaling) / +0.0241 (rank scores) <span class="mute">(rank step alone 0.0235; without the flag 0.0239 / 0.0225)</span></td><td>—</td><td>both improve; 5-day max rain best of any mvx arm with mean-sd rescaling (−0.023 vs −0.035). Seed 1 running</td></tr>
+<tr><td><code>…_anti_rket_mf30ixrcflm_n100_…_s1</code> / <code>…flq…_s1</code> (every 8th cell)</td><td>tomorrow's-flag versions, seed 1</td><td>same as seed 0</td><td>+0.0240 / +0.0234 <span class="mute">(rank step alone seed 1 0.0238)</span></td><td>—</td><td>overall score swings with temperature noise (the flow changes the random stream); on the 6 rain indices the mean-sd version beats the rank step on both seeds (+0.0016 / +0.0018)</td></tr>
+<tr><td><code>…_anti_mf30ixrcflm_n100_…</code> dump (every 32nd cell, 8 realizations)</td><td>persistence check of the tomorrow's-flag version</td><td>daily fields compared with the true SSP1-2.6 data on the same cells</td><td>—</td><td>—</td><td>heavy-rain persistence now matches the data at every lag (lag 1: 0.116 vs 0.121; before 0.099; mvx alone 0.089); P(wet tomorrow) after light / medium / heavy days 0.58 / 0.68 / 0.76 vs 0.56 / 0.68 / 0.77. Remaining: 5-day totals ~5 % high from the rescaling's heavy tail</td></tr>
+<tr><td><code>…_anti_rket_crn_n100_…</code> (every 8th cell)</td><td>control with common random numbers</td><td>rank step alone; the wet/dry chain and rain-model extras use their own random streams, so rain arms keep identical temperature draws</td><td>+0.0234 <span class="mute">(same model on the shared stream 0.0235)</span></td><td>—</td><td>control for exact paired rain comparisons</td></tr>
+<tr><td><code>…_anti_rket_crn_mf30ixrcflm_n100_…</code> (every 8th cell, seed 0)</td><td>best memory version, exact pair</td><td>same random streams for temperatures as its control, so only the rain model differs</td><td><b>+0.0241</b> <span class="mute">(control <code>_rket_crn</code> 0.0234: +0.0007)</span></td><td>—</td><td>all temperature indices identical to the control; 5-day max rain +0.011, rain per wet day +0.002; costs days ≥10 mm (−0.003) and very-wet totals (−0.001). Seed 1 running</td></tr>
+<tr><td><code>…_anti_rket_mf30ixrcflm_n200_…</code> (every 8th cell, seed 0)</td><td>best memory version at 200 realizations</td><td>as at 100 realizations</td><td><b>+0.0256</b> <span class="mute">(rank step alone at 200: 0.0248; temperature-flow v6 at 200: 0.0255)</span></td><td>—</td><td>gain holds at 200 realizations (+0.0008, all from rain: 5-day max +0.011); the rank step's own gain shrinks there. Rain-only, so it should add to the temperature flow</td></tr>
+<tr><td><code>…_anti_rket_crn_mf30ixrcflm_n100_…_s1</code> (every 8th cell)</td><td>best memory version, exact pair, seed 1</td><td>same as seed 0</td><td>+0.0240 <span class="mute">(control 0.0235: +0.0005; seed 0 +0.0007)</span></td><td>—</td><td>same pattern on both seeds: 5-day max rain +0.011, rain per wet day +0.002; costs days ≥10 mm (−0.003) and very-wet totals (−0.001)</td></tr>
+<tr><td><code>…_anti_rket_crn_mf30ixrcflq_n100_…</code> (every 8th cell, seed 0)</td><td>tomorrow's-flag version with rank-score rescaling, exact pair</td><td>as the mean-sd version but draws replaced by exact normal scores of their ranks</td><td>+0.0235 <span class="mute">(control 0.0234; mean-sd version 0.0241)</span></td><td>—</td><td>amounts better (very-wet totals +0.0015, rain per wet day +0.0035) but 5-day max rain stays too dry (−0.0016): the remaining 5-day deficit comes from the wet-day upper tail of the rain marginal, which the mean-sd version covers by inflating it</td></tr>
+<tr><td><code>…_anti_crn_fm128e30h8ncrt_n100_…</code> (every 8th cell, seed 0)</td><td>temperature flow v6, common random numbers</td><td>v6 (temperature-only flow + rank step) with separate random streams for rain</td><td>+0.0242</td><td>—</td><td>control for v6 + the rain memory model (running)</td></tr>
+<tr><td><code>…_anti_crn_mf30ixrcflm_fm128e30h8ncrt_n100_…</code> (every 8th cell, seed 0)</td><td><b>temperature flow v6 + rain memory model</b></td><td>temperatures from v6's flow, rain from the memory model (one emulator, field-level), common random numbers</td><td><b>+0.0249</b> <span class="mute">(v6 alone, same streams: 0.0242)</span></td><td>—</td><td>the rain gain adds unchanged (+0.0007; 5-day max rain +0.011). Best mvx stride-8 number at 100 realizations. Seed 1 running</td></tr>
+<tr><td><code>…_anti_crn_mf30ixrcflm_fm128e30h8ncrt_n100_…_s1</code> (every 8th cell)</td><td>temperature flow v6 + rain memory model, seed 1</td><td>same as seed 0</td><td>+0.0247 <span class="mute">(v6 alone s1: 0.0241; seed 0 +0.0007)</span></td><td>—</td><td>the rain gain adds onto v6 on both seeds (+0.0006 mean); same per-index pattern</td></tr>
+<tr><td><code>…_anti_rket_crn_bc0p5_n100_…</code> (every 8th cell, seed 0)</td><td><b>per-cell daily temperature correction</b></td><td>re-simulate the training scenarios, measure per cell × month how far the coldest 10 % / average / warmest 10 % days are from the truth, shift the simulated daily temperatures by half of that (daily fields, before the indices)</td><td><b>+0.0275</b> <span class="mute">(control 0.0234: +0.0041)</span></td><td>—</td><td>every temperature index improves (frost days +0.012, coldest night +0.011, hottest day +0.010, warm spells +0.008); rain untouched. The biggest single gain in the mvx line; mvx was carrying a fixed per-cell temperature bias</td></tr>
+<tr><td><code>…_anti_rket_crn_bc1_n100_…</code> (every 8th cell, seed 0)</td><td>per-cell temperature correction at full weight</td><td>as <code>_bc0p5</code>, shift = the whole measured offset</td><td><b>+0.0286</b> <span class="mute">(half weight 0.0275; control 0.0234)</span></td><td>—</td><td>more of everything except icing days, which overshoot (−0.007); weight 1.5 running</td></tr>
+<tr><td><code>…_anti_rket_crn_bc0p5_n100_…_s1</code> (every 8th cell)</td><td>per-cell temperature correction, half weight, seed 1</td><td>same as seed 0</td><td>+0.0276 <span class="mute">(control 0.0235: +0.0041; seed 0 also +0.0041)</span></td><td>—</td><td>same gain on both seeds, index by index</td></tr>
+<tr><td><code>…_anti_crn_mf30ixrcflm_fm128e30h8ncrt_n200_…</code> (every 8th cell, seed 0)</td><td>v6 + rain memory model, 200 realizations</td><td>as the n100 runs, twice the realizations</td><td>+0.0264 <span class="mute">(v6 alone n200: 0.0255)</span></td><td>—</td><td>the rain gain holds at 200 realizations (+0.0009)</td></tr>
+<tr><td><code>…_anti_rket_crn_bc1p5_n100_…</code> (every 8th cell, seed 0)</td><td>per-cell temperature correction at 1.5× weight</td><td>as <code>_bc1</code>, shift = 1.5 × the measured offset</td><td>+0.0271 <span class="mute">(0.5×: 0.0275, 1×: 0.0286)</span></td><td>—</td><td>peak is at 1×; past it only icing days break (too many icing days: the daily-max cold tail is over-corrected), so tasmax gets its own weight next</td></tr>
+<tr><td><code>…_anti_rket_crn_bc1tx0p5_n100_…</code> (every 8th cell, seed 0)</td><td>temperature correction, daily max at half weight</td><td>tas / tasmin at full weight, tasmax at 0.5</td><td>+0.0287 <span class="mute">(all at 1: 0.0286)</span></td><td>—</td><td>fixes icing days but loses hottest day / summer days / warm spells: only the cold tail of the daily max should be weakened (next: <code>txl</code>)</td></tr>
+<tr><td><code>…_anti_rket_crn_bc1txl0p5_n100_…</code> (every 8th cell, seed 0)</td><td>temperature correction, only the coldest days of the daily max halved</td><td>full weight; tasmax coldest-10 % band × 0.5</td><td>+0.0284 <span class="mute">(all at 1: 0.0286; tasmax 0.5: 0.0287)</span></td><td>—</td><td>does not fix icing days: the correction keeps each month's mean shift, so icing days follow the winter mean shift of the daily max, not its cold tail</td></tr>
+<tr><td><code>…_anti_rket_crn_bc1txl0_n100_…</code> (every 8th cell, seed 0)</td><td>temperature correction, coldest days of the daily max left alone</td><td>full weight; tasmax coldest-10 % band × 0</td><td>+0.0280 <span class="mute">(tasmax 0.5 overall: 0.0287)</span></td><td>—</td><td>icing days get worse (−0.012): confirms the winter mean shift of the daily max is what over-corrects icing days</td></tr>
+<tr><td><code>…_anti_crn_bc1_mf30ixrcflm_fm128e30h8ncrt_n100_…</code> (every 8th cell, seed 0)</td><td><b>v6 + rain memory + per-cell temperature correction</b></td><td>all three improvements together (one emulator)</td><td><b>+0.0298</b> <span class="mute">(v6 + memory 0.0249; v6 0.0242)</span></td><td>—</td><td>the gains add: +0.0049 from the correction on top of v6 + memory. Best mvx number at 100 realizations</td></tr>
+<tr><td><code>…_anti_crn_bc1_mf30ixrcflm_fm128e30h8ncrt_n100_…_s1</code> (every 8th cell)</td><td>v6 + rain memory + temperature correction, seed 1</td><td>same as seed 0</td><td>+0.0296 <span class="mute">(v6 + memory s1 0.0247: +0.0049, as seed 0)</span></td><td>—</td><td>the combination holds on both seeds</td></tr>
+<tr><td><code>…_rket_crn_wt1_…</code> (every 8th cell, seed 0)</td><td>rainy days get their own temperatures</td><td>in the real data winter rainy days are ~2.4 K warmer than dry days and summer ones have a smaller day–night range; mvx drew rain and temperature independently (0 K). Each cell now gets the measured wet-dry contrast, keeping its temperature distribution unchanged</td><td>+0.0231</td><td>—</td><td>pair <code>_rket_crn</code> 0.0234: −0.0003; hottest day −0.007 (summer tail compressed). v2 = cold season only</td></tr>
+<tr><td><code>…_anti_crn_bc1tx0p5_mf30ixrcflm_fm128e30h8ncrt_n100_…</code> (every 8th cell, seed 0)</td><td>best combination, tasmax correction at half weight</td><td>trade icing-day error against hot-day error</td><td>+0.0298 <span class="mute">(= full weight 0.0298)</span></td><td>—</td><td>icing days better (+0.011), summer days / hottest day / warm spells worse by the same amount: a wash</td></tr>
+<tr><td><code>…_rket_crn_bc1_bcz1_n100_…</code> (every 8th cell, seed 0)</td><td><b>0 °C anchor on top of the correction</b></td><td>melting snow pins daily highs at 0 °C, so instead of shifting, set how often each cell is below 0 °C (the sim's own rate + the error measured on the training scenarios)</td><td><b>+0.0299</b> <span class="mute">(correction alone 0.0286)</span></td><td>—</td><td>icing days fixed (+0.015), frost days +0.004, nothing else moves</td></tr>
+<tr><td><code>…_rket_crn_bcz1_n100_…</code> (every 8th cell, seed 0)</td><td>0 °C anchor alone</td><td>only the share of below-zero days per cell, nothing else</td><td>+0.0260 <span class="mute">(no correction 0.0234)</span></td><td>—</td><td>frost days +0.022, icing days +0.015; all other indices unchanged</td></tr>
+<tr><td><code>…_rket_crn_bc1g_n100_…</code> (every 8th cell, seed 0)</td><td>correction that grows with warming</td><td>fit each cell's offset as a + b × global warming instead of one average</td><td>+0.0289 <span class="mute">(fixed offset 0.0286)</span></td><td>—</td><td>mixed: icing days +0.010, tropical nights +0.005; hottest day, coldest night, growing season −0.002 to −0.003</td></tr>
+<tr><td><code>…_rket_crn_wt1c_n100_…</code> (every 8th cell, seed 0)</td><td>rainy-day temperatures, cold season only</td><td>v2: winter only, so summer heat extremes are untouched</td><td>+0.0235 <span class="mute">(none 0.0234; all-year v1 0.0231)</span></td><td>—</td><td>neutral: the link is real in the data, but the scored indices hardly depend on it</td></tr>
+<tr><td><code>…_rket_crn_bc1_bcz1_n100_…_s1</code> (every 8th cell)</td><td>correction + 0 °C anchor, seed 1</td><td>same as seed 0</td><td><b>+0.0300</b> <span class="mute">(no correction s1 0.0235; seed 0 0.0299)</span></td><td>—</td><td>seed-stable: every index within 0.001 of seed 0</td></tr>
+<tr><td><code>…_rket_crn_bc1g_bcz1_n100_…</code> (every 8th cell, seed 0)</td><td>warming-dependent correction + 0 °C anchor</td><td>does the tropical-nights gain add on top of the anchor?</td><td>+0.0299 <span class="mute">(fixed correction + anchor 0.0299)</span></td><td>—</td><td>no net change: tropical nights +0.005, hottest day / growing season / coldest night −0.002 to −0.003</td></tr>
+<tr><td><code>…_rket_crn_bc1_bcz1_wt1c_n100_…</code> (every 8th cell, seed 0)</td><td>all three mvx research pieces together</td><td>correction + 0 °C anchor + winter rainy-day temperatures</td><td>+0.0298 <span class="mute">(without rainy-day temps 0.0299)</span></td><td>—</td><td>rainy-day temperatures add nothing on top</td></tr>
+<tr><td><code>…_anti_crn_bc1_mf30ixrcflm_fm128e30h8ncrt_n200_…</code> (every 8th cell, seed 0)</td><td>best combination at 200 realizations</td><td>more realizations of the same emulator</td><td><b>+0.0312</b> <span class="mute">(100 realizations 0.0298; without correction at 200: 0.0264)</span></td><td>—</td><td>best mvx number so far; the correction adds the same +0.005 at 200 realizations</td></tr>
+<tr><td><code>…_anti_crn_bc1_bcz1_mf30ixrcflm_fm128e30h8ncrt_n100_…</code> (every 8th cell, seed 0)</td><td><b>full mvx: v6 + rain memory + correction + 0 °C anchor</b></td><td>all pieces that earned their place, one emulator</td><td><b>+0.0306</b> <span class="mute">(without the anchor 0.0298)</span></td><td>—</td><td>icing days +0.014, nothing else moves; best mvx at 100 realizations</td></tr>
+<tr><td><code>…_rket_crn_bc1_bcz1_n100_…</code> held-out <b>SSP3-7.0</b> (every 8th cell, seed 0)</td><td>correction + 0 °C anchor, second fold</td><td>correction learned on SSP1-2.6 + SSP5-8.5 reconstructions, applied to held-out SSP3-7.0</td><td><b>0.1641</b> <span class="mute">(no correction 0.1587; gmtsm21 0.1742)</span></td><td>—</td><td>+0.0054: every temperature index improves (icing days +0.019, warm spells +0.014); confirms on a second fold</td></tr>
+<tr><td><code>…_rket_crn_bc1_bcz1_n100_…</code> held-out <b>SSP5-8.5</b> (every 8th cell, seed 0)</td><td>correction + 0 °C anchor, third fold</td><td>correction learned on SSP1-2.6 + SSP3-7.0, applied to the hottest scenario</td><td><b>0.2039</b> <span class="mute">(no correction 0.1983; gmtsm21 0.2167)</span></td><td>—</td><td>+0.0056; all three folds gain (+0.0065 / +0.0054 / +0.0056)</td></tr>
+<tr><td><code>…_anti_crn_bc1_bcz1_mf30ixrcflm_fm128e30h8ncrt_n200_…</code> (every 8th cell, seed 0)</td><td><b>full mvx at 200 realizations</b></td><td>v6 + rain memory + correction + 0 °C anchor</td><td><b>0.0322</b> <span class="mute">(without the anchor 0.0312)</span></td><td>—</td><td>best mvx so far; gmtsm21 0.0416 on the same cells</td></tr>
+<tr><td><code>…_rket_crn_bc1_bcz1_bcp1_n100_…</code> (every 8th cell, seed 0)</td><td>rain-amount correction v1</td><td>wet days scaled by the truth/sim ratios measured on the training scenarios (per cell, per month)</td><td>0.0261 <span class="mute">(without it 0.0299)</span></td><td>—</td><td>−0.0038: the training scenarios say “5 % too wet” but the held-out one is only ~1 % too wet, so it over-dries; v2 keeps only the per-cell pattern</td></tr>
+<tr><td><code>…_rket_crn_bc1_bcz1_bcp1ad_n100_…</code> (every 8th cell, seed 0)</td><td>rain-amount correction v2</td><td>per-cell rain pattern only (pooled over months, average level removed)</td><td>0.0227 <span class="mute">(without it 0.0299)</span></td><td>—</td><td>−0.0072: the per-cell rain error seen when re-rendering training scenarios is consistent but is not the held-out one; it only adds scatter</td></tr>
+<!--ARMS-->
+<tr><td><code>…_gmtsm21_cal364</code></td><td>qshift (best)</td><td>donor years + quantile deltas from a forced ridge on Ĝ fitted to 21-y smoothed GMT</td><td><b>0.0439</b></td><td>0.1466</td><td>submitted, LB 0.09874</td></tr>
+<tr><td><code>…_n729</code></td><td>qshift knob</td><td>3× realizations</td><td>0.0439</td><td>0.1470</td><td>+0.0004, realization noise small</td></tr>
+<tr><td><code>…_ic0.2</code></td><td>qshift knob</td><td>20 % of 2015–19 draws from training SSPs' same year</td><td>0.0441</td><td>0.1468</td><td>within noise</td></tr>
+<tr><td><code>…_lv15</code></td><td>qshift knob</td><td>15 instead of 7 quantile levels</td><td>0.0439</td><td>—</td><td>no effect; stopped (frozen pipeline)</td></tr>
+<tr><td><code>…_prh1.5 / _shr / _ctr0.5 / _h1.5</code></td><td>qshift knobs</td><td>broad pr kernel / shrinkage / centring / broad kernel</td><td>0.0421–0.0439</td><td>0.1435–0.1464</td><td>all ≤ best</td></tr>
+<tr><td><code>diffgen v5</code></td><td>neural spatial generator</td><td>diffusion model of daily maps, 128 realizations</td><td>0.0285</td><td>—</td><td>paused</td></tr>
+<tr><td><code>analog v1</code></td><td>analog (arsen-v7 structure)</td><td>pattern scaling of mean + log-std on GMT, Laplace donor kernel, 160 members, own GMT model</td><td>0.0376</td><td>—</td><td>precip ≥ best; warm indices lose: its GMT +0.21 K too warm late</td></tr>
+<tr><td><code>analog v2a _gtb21</code></td><td>analog</td><td>our two-box Ĝ as GMT</td><td>stopped</td><td>—</td><td>parked by user (focus on mvx); resumable</td></tr>
+<tr><td><code>analog v2b _gsm21</code></td><td>analog</td><td>arsen's GMT ridge fitted to smoothed GMT</td><td>parked</td><td>—</td><td>parked by user (focus on mvx)</td></tr>
+<tr><td><code>distemu v1</code></td><td>distributional (per-day)</td><td>31-level per-day forced distributions, value replacement of 1961–2014 days</td><td>0.0171</td><td>—</td><td>rain blow-up in 5 cells; cell climatology 1.5–2× worse</td></tr>
+<tr><td><code>distemu v2</code></td><td>distributional</td><td>rain guard (≥20 valid blocks, cap ±0.5 log change) + 1850–2014 sources (165 realizations)</td><td>parked</td><td>—</td><td>subset check: gap −0.0248 → −0.0078; blow-up gone (Rx5day 2929 → 85, truth 71)</td></tr>
+<tr><td><code>mvx_reg_llp_qsh_stat_n100</code></td><td>mvx (this page)</td><td>base: per-region experts + log-linear pool + qshift marginals</td><td><b>−0.0801</b></td><td>—</td><td>loss is the value mapping, not the weather: rain intensity/tails collapse (R95p −79 mm, SDII −0.84 mm/d), TXx cell error 1.3 vs 0.3 K — 7 coarse levels + linear tails. Fix: dense empirical quantiles + forced delta (<code>_qse</code>). smoke: the past-days expert takes 96–100 % of the pool; long memories add ~0; wet spells too short (P(wet|wet) 0.13 vs 0.35)</td></tr>
+<tr><td><code>…_dg</code></td><td>mvx</td><td>dry days imputed by Gibbs sampling (better wet-spell persistence)</td><td>held</td><td>—</td><td>smoke P(wet|wet) 0.24 vs 0.35</td></tr>
+<tr><td><code>mvx_cld_qsh_stat_fw15</code></td><td>mvx</td><td>cloud alone drives the weather (learned flow + growth + local persistence + genesis, ±15-d window)</td><td>wiring</td><td>—</td><td>fit check on held-out SSP1-2.6: next-day R² tas 0.586 → 0.638 vs no-flow; storm tracks +10°/day east; sims ~10–15 % low variance, lag-1 0.73 vs 0.77</td></tr>
+<tr><td><code>mvx_hyb_llp_qsh_stat_fw15</code></td><td>mvx</td><td>hybrid: cloud as one more expert in the pool</td><td>wiring</td><td>—</td><td></tr>
+</table>
+
+<h2>How we test it — one factor at a time</h2>
+<ol class="ladder">
+  <li><b>Base</b>: per-region experts · log-linear pool · qshift marginals · stationary dynamics</li>
+  <li>+ cloud (full grid with ocean) → hybrid (cloud as an extra expert)</li>
+  <li>linear vs log-linear pool</li>
+  <li>qshift vs distemu marginals</li>
+  <li>stationary vs Ĝ-dependent dynamics (flow, persistence, weights shifting with warming)</li>
+  <li>flow time-pooling: day windows · seasons · seasons per region · multi-month</li>
+  <li>slice experts: running means vs strided lags vs both</li>
+</ol>
+<p class="mute" style="font-size:13px">Each step is screened on held-out SSP1-2.6 against the best so far (0.0439); within 0.002 it earns SSP3-7.0 and SSP5-8.5.
+Rules: one generator, combined on daily distributions — no index maps are blended or chosen per index.</p>
+</main>
+
+<script src="assets/mvx_explainer_data.js"></script>
+<script src="assets/mvx_cloud_fields_data.js"></script>
+<script src="assets/mvx_flow_variants_data.js"></script>
+<script src="assets/mvx_hovmoller_data.js"></script>
+<script>
+(() => {
+const NL = 192, NJ = 72, PX = 8, PY = 2;
+const D = window.MVX_DATA;
+// land mask on the stride-4 grid (row i = latitude index from -90, col j = lon / 5 deg)
+const land = new Uint8Array(NL * NJ), cellOf = new Int32Array(D.ilat.length);
+D.ilat.forEach((i, c) => { const j = Math.round(D.jlon[c] / 4); land[i * NJ + j] = 1; cellOf[c] = i * NJ + j; });
+const dec = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
+const TAS = new Int8Array(dec(D.tas).buffer), PR = dec(D.pr), NC = D.ilat.length;
+
+function divColor(z) {               // z in std units -> blue-white-red
+  const t = Math.max(-1, Math.min(1, z / 2.5));
+  const a = [248, 250, 252], w = [194, 65, 12], c = [29, 78, 216];
+  const b = t > 0 ? w : c, k = Math.abs(t);
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
+function prColor(q) {                // log1p(mm)*40
+  const t = Math.min(1, q / 160); if (q < 28) return [243, 239, 230];
+  return [191 - 160 * t, 219 - 170 * t, 254 - 116 * t];
+}
+function paint(ctx, rgbAt, dimOcean) {
+  const img = ctx.createImageData(NJ * PX, NL * PY);
+  for (let i = 0; i < NL; i++) for (let j = 0; j < NJ; j++) {
+    const k = i * NJ + j; let col = rgbAt(k);
+    if (!col) col = [226, 230, 234];
+    else if (dimOcean && !land[k]) col = col.map(v => 0.35 * v + 0.65 * 232);
+    for (let y = 0; y < PY; y++) for (let x = 0; x < PX; x++) {
+      const p = (((NL - 1 - i) * PY + y) * NJ * PX + j * PX + x) * 4;
+      img.data[p] = col[0]; img.data[p + 1] = col[1]; img.data[p + 2] = col[2]; img.data[p + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  // coastline: land/ocean edges
+  ctx.fillStyle = "rgba(30,30,35,.55)";
+  for (let i = 0; i < NL; i++) for (let j = 0; j < NJ; j++) {
+    const k = i * NJ + j; if (!land[k]) continue;
+    const y = (NL - 1 - i) * PY, x = j * PX;
+    if (j + 1 < NJ && !land[k + 1]) ctx.fillRect(x + PX - 1, y, 1, PY);
+    if (j > 0 && !land[k - 1]) ctx.fillRect(x, y, 1, PY);
+    if (i + 1 < NL && !land[k + NJ]) ctx.fillRect(x, y, PX, 1);
+    if (i > 0 && !land[k - NJ]) ctx.fillRect(x, y + PY - 1, PX, 1);
+  }
+}
+
+// ---------------- toy cloud: z' = g * z(x - u dt) + genesis
+const sim = document.getElementById("sim").getContext("2d");
+let Z = new Float32Array(NL * NJ), T = 0;
+const latOf = i => -90 + (i + 0.5) * 180 / NL;
+const LC = window.MVX_CLOUD || null;
+const FV = window.MVX_FLOWS || {};
+const field = () => { const v = document.getElementById("variant").value, se = document.getElementById("season").value;
+  return v === "toy" ? null : (FV[v + "|" + se] || null); };
+const baseField = () => FV["hist_1985-2014|" + document.getElementById("season").value] || null;
+const diffOn = () => document.getElementById("diff").checked && field() !== null;
+function flow(i, j) {
+  const F = field(); if (F) { const k = i * NJ + j; return [F.u[k], F.v[k]]; }                 // hand-set: westerlies 30-60, easterlies in the tropics, meanders
+  const la = latOf(i), r = la * Math.PI / 180;
+  const u = 1.2 * Math.exp(-((Math.abs(la) - 45) ** 2) / 200) - 0.5 * Math.exp(-(la ** 2) / 300);
+  const v = 0.18 * Math.sin(j * 2 * Math.PI / 18 + T * 0.05) * Math.exp(-((Math.abs(la) - 45) ** 2) / 300) * (la > 0 ? 1 : -1);
+  return [u / Math.max(0.2, Math.cos(r)), v * 12];
+}
+function growth(k) { return land[k] ? 1.04 : 0.96; }   // blobs linger a bit longer over land (toy)
+function smoothNoise() {
+  let n = new Float32Array(NL * NJ).map(() => Math.random() * 2 - 1);
+  for (let pass = 0; pass < 6; pass++) {
+    const m = new Float32Array(NL * NJ);
+    for (let i = 0; i < NL; i++) for (let j = 0; j < NJ; j++) {
+      const k = i * NJ + j, jl = (j + NJ - 1) % NJ, jr = (j + 1) % NJ;
+      const up = i + 1 < NL ? k + NJ : k, dn = i > 0 ? k - NJ : k;
+      m[k] = (2 * n[k] + n[i * NJ + jl] + n[i * NJ + jr] + 2 * n[up] + 2 * n[dn]) / 8;
+    }
+    n = m;
+  }
+  for (let pass = 0; pass < 22; pass++) {          // rows are 0.94 deg, columns 5 deg: smooth more in latitude
+    const m = new Float32Array(NL * NJ);
+    for (let i = 0; i < NL; i++) for (let j = 0; j < NJ; j++) {
+      const k = i * NJ + j, up = i + 1 < NL ? k + NJ : k, dn = i > 0 ? k - NJ : k;
+      m[k] = (2 * n[k] + n[up] + n[dn]) / 4;
+    }
+    n = m;
+  }
+  let s = 0; for (const x of n) s += x * x; s = Math.sqrt(s / n.length) || 1;
+  return n.map(x => x / s);
+}
+function step() {
+  const kU = +document.getElementById("kU").value, kG = +document.getElementById("kG").value, kN = +document.getElementById("kN").value;
+  const N = smoothNoise(), out = new Float32Array(NL * NJ);
+  for (let i = 0; i < NL; i++) for (let j = 0; j < NJ; j++) {
+    const [u, v] = flow(i, j), si = Math.min(NL - 1, Math.max(0, i - v * kU)), sj = j - u * kU;
+    const i0 = Math.floor(si), i1 = Math.min(NL - 1, i0 + 1), fi = si - i0;
+    const j0 = Math.floor(sj), fj = sj - j0, jA = ((j0 % NJ) + NJ) % NJ, jB = (jA + 1) % NJ;
+    const zs = (1 - fi) * ((1 - fj) * Z[i0 * NJ + jA] + fj * Z[i0 * NJ + jB]) + fi * ((1 - fj) * Z[i1 * NJ + jA] + fj * Z[i1 * NJ + jB]);
+    const k = i * NJ + j, F = field();
+    if (F) {                                   // learned: z' = g·z(departure) + h·z(here) + σ·ε, sliders scale g and σ
+      const sc = kG / 0.9;
+      out[k] = Math.min(0.995, F.g[k] * sc) * zs + F.h[k] * Z[k] + (kN / 0.45) * F.s[k] * N[k];
+    } else {
+      const g = Math.min(0.995, kG * growth(k));
+      out[k] = g * zs + kN * Math.sqrt(1 - g * g) * 2.2 * N[k];
+    }
+  }
+  Z = out; T++;
+}
+function drawSim() {
+  if (diffOn()) {                                  // change map: colour = change in eastward speed, arrows = change in flow
+    const F = field(), B = baseField();
+    paint(sim, k => divColor((F.u[k] - B.u[k]) * 2.5), true);
+  } else if (document.getElementById("gmap").checked) {
+    const F = field();
+    paint(sim, k => { const g = F ? F.g[k] : (land[k] ? 0.94 : 0.86); const t = Math.max(0, Math.min(1, (g - 0.4) / 0.6));
+      return [250 - 120 * t, 245 - 60 * t, 235 - 140 * t]; }, false);
+  }
+  else paint(sim, k => divColor(Z[k]), true);
+  if (document.getElementById("arrows").checked) {
+    const kU = +document.getElementById("kU").value;
+    sim.strokeStyle = "rgba(20,20,25,.55)"; sim.lineWidth = 1;
+    for (let i = 8; i < NL; i += 16) for (let j = 2; j < NJ; j += 5) {
+      let [u, v] = flow(i, j); const x = j * PX + PX / 2, y = (NL - 1 - i) * PY;
+      if (diffOn()) { const B = baseField(), k = i * NJ + j; u = 3 * (u - B.u[k]); v = 3 * (v - B.v[k]); }
+      const sc = field() ? 6 / 1.4 : 6, dx = u * kU * sc, dy = -v * kU * sc * PY / PX * 4;
+      if (Math.hypot(dx, dy) < 1.5) continue;
+      sim.beginPath(); sim.moveTo(x, y); sim.lineTo(x + dx, y + dy); sim.stroke();
+      const a = Math.atan2(dy, dx); sim.beginPath();
+      sim.moveTo(x + dx, y + dy); sim.lineTo(x + dx - 4 * Math.cos(a - 0.5), y + dy - 4 * Math.sin(a - 0.5));
+      sim.moveTo(x + dx, y + dy); sim.lineTo(x + dx - 4 * Math.cos(a + 0.5), y + dy - 4 * Math.sin(a + 0.5)); sim.stroke();
+    }
+  }
+  document.getElementById("simday").textContent = `simulated day ${T}`;
+}
+for (let w = 0; w < 30; w++) step();
+
+// ---------------- real data panel
+const real = document.getElementById("real").getContext("2d");
+let varR = "tas", day = 0;
+const grid = new Float32Array(NL * NJ);
+function drawReal() {
+  const has = new Uint8Array(NL * NJ);
+  for (let c = 0; c < NC; c++) { const k = cellOf[c]; has[k] = 1;
+    grid[k] = varR === "tas" ? TAS[day * NC + c] / 25 : PR[day * NC + c]; }
+  paint(real, k => has[k] ? (varR === "tas" ? divColor(grid[k]) : prColor(grid[k])) : null, false);
+  const dt = new Date(Date.UTC(D.year, 0, 1 + D.d0 + day));
+  document.getElementById("realday").textContent = dt.toISOString().slice(0, 10);
+  document.getElementById("dayS").value = day;
+}
+document.getElementById("vT").onclick = () => { varR = "tas"; vT.classList.add("on"); vP.classList.remove("on");
+  keyR.innerHTML = 'cold <span class="bar"></span> warm'; drawReal(); };
+document.getElementById("vP").onclick = () => { varR = "pr"; vP.classList.add("on"); vT.classList.remove("on");
+  keyR.innerHTML = 'dry <span class="barp"></span> heavy rain'; drawReal(); };
+document.getElementById("dayS").oninput = e => { day = +e.target.value; drawReal(); };
+
+let playing = true, tick = 0;
+document.getElementById("play").onclick = e => { playing = !playing; e.target.textContent = playing ? "pause" : "play"; e.target.classList.toggle("on", playing); };
+["arrows", "gmap"].forEach(id => document.getElementById(id).onchange = drawSim);
+const relabel = () => { const v = document.getElementById("variant").value;
+  document.getElementById("simbadge").textContent = v === "toy" ? "toy, hand-set parameters" : v.startsWith("ours") ?
+    "our estimate — fitted on the fold's training years (SSP1-2.6 held out)" : diffOn() ?
+    "change vs historical 1985–2014 (red = faster eastward; arrows ×3)" : "real — measured from that scenario's own daily data (analysis only)"; drawSim(); };
+["variant", "season", "diff"].forEach(id => document.getElementById(id).onchange = relabel);
+setTimeout(relabel, 0);
+function loop() {
+  if (playing) { step(); drawSim(); if (tick++ % 1 === 0) { day = (day + 1) % D.nd; drawReal(); } }
+  setTimeout(() => requestAnimationFrame(loop), 260);
+}
+drawSim(); drawReal(); loop();
+
+// ---------------- pooling illustration
+const pc = document.getElementById("pool").getContext("2d");
+function drawPool() {
+  const W = 460, H = 170, w = +document.getElementById("pw").value;
+  const A = [-1.2, 0.6], B = [1.3, 0.9];
+  const pdf = (x, m, s) => Math.exp(-0.5 * ((x - m) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));
+  const pa = w / A[1] ** 2, pb = (1 - w) / B[1] ** 2, lm = (pa * A[0] + pb * B[0]) / Math.max(pa + pb, 1e-9), ls = 1 / Math.sqrt(Math.max(pa + pb, 1e-9));
+  pc.clearRect(0, 0, W, H);
+  const X = x => (x + 4) / 8 * W, Y = y => H - 18 - y * 160;
+  const curve = (f, col, lw, dash) => { pc.beginPath(); pc.setLineDash(dash || []); pc.strokeStyle = col; pc.lineWidth = lw;
+    for (let px = 0; px <= W; px += 2) { const x = px / W * 8 - 4; const y = Y(Math.min(f(x), 0.9)); px ? pc.lineTo(px, y) : pc.moveTo(px, y); } pc.stroke(); };
+  curve(x => pdf(x, ...A), "#9ca3af", 1.2, [4, 3]); curve(x => pdf(x, ...B), "#9ca3af", 1.2, [4, 3]);
+  curve(x => w * pdf(x, ...A) + (1 - w) * pdf(x, ...B), "#0f766e", 2.2);
+  curve(x => (w > 0 && w < 1) ? pdf(x, lm, ls) : (w >= 1 ? pdf(x, ...A) : pdf(x, ...B)), "#7c3aed", 2.2);
+  pc.setLineDash([]); pc.fillStyle = "#6b6b70"; pc.font = "11px system-ui";
+  pc.fillText("expert A (persistence)", X(A[0]) - 50, Y(pdf(A[0], ...A)) - 4);
+  pc.fillText("expert B (10-y mean)", X(B[0]) - 30, Y(pdf(B[0], ...B)) - 4);
+  pc.fillStyle = "#0f766e"; pc.fillText("linear pool (mixture)", 8, 14);
+  pc.fillStyle = "#7c3aed"; pc.fillText("log-linear pool (product)", 8, 28);
+  pc.strokeStyle = "#d4d4d8"; pc.beginPath(); pc.moveTo(0, H - 18); pc.lineTo(W, H - 18); pc.stroke();
+  pc.fillStyle = "#6b6b70"; pc.fillText("tomorrow's latent score →", W - 150, H - 4);
+}
+document.getElementById("pw").oninput = drawPool; drawPool();
+// ================= compare two flows
+(() => {
+  const H = window.MVX_HOV, VARS = [["ours_pooled_fold_ssp126", "our estimate (used by mvx)"], ["hist_1955-1984", "real · hist 1955–1984"],
+    ["hist_1985-2014", "real · hist 1985–2014"], ["ssp126_2015-2044", "real · SSP1-2.6 2015–44"], ["ssp126_2071-2100", "real · SSP1-2.6 2071–2100"],
+    ["ssp370_2015-2044", "real · SSP3-7.0 2015–44"], ["ssp370_2071-2100", "real · SSP3-7.0 2071–2100"], ["ssp585_2015-2044", "real · SSP5-8.5 2015–44"],
+    ["ssp585_2071-2100", "real · SSP5-8.5 2071–2100"], ["ssp585_2071-2100_odd", "noise · SSP5-8.5 late, odd yrs"], ["ssp585_2071-2100_even", "noise · SSP5-8.5 late, even yrs"]];
+  const $ = id => document.getElementById(id);
+  for (const [sel, def] of [["cA", "hist_1985-2014"], ["cB", "ssp585_2071-2100"]])
+    $(sel).innerHTML = VARS.map(([v, t]) => `<option value="${v}"${v === def ? " selected" : ""}>${t}</option>`).join("");
+  $("cReal").innerHTML = ["hist 1995", "SSP1-2.6 2090", "SSP3-7.0 2090", "SSP5-8.5 2090"].map(n => `<option${n === "SSP5-8.5 2090" ? " selected" : ""}>${n}</option>`).join("");
+  const F = s => FV[$(s).value + "|" + $("cSeason").value];
+  const HOVN = 120;
+  function mkSim(sel) {
+    const S = { sel, Z: null, P: [], hov: [] };
+    S.reset = (Z0) => { S.Z = Float32Array.from(Z0); S.hov = []; S.seed(); };
+    S.seed = () => { S.P = []; for (let i = 20; i < NL - 12; i += 12) for (let j = 1; j < NJ; j += 6) S.P.push({ i, j, tr: [[i, j]] }); };
+    S.uv = (Fd, i, j) => { const k = Math.max(0, Math.min(NL - 1, Math.round(i))) * NJ + ((Math.round(j) % NJ) + NJ) % NJ; return [Fd.u[k], Fd.v[k]]; };
+    S.step = (N, day) => {
+      const Fd = F(sel), Z = S.Z, out = new Float32Array(NL * NJ);
+      for (let i = 0; i < NL; i++) for (let j = 0; j < NJ; j++) {
+        const k = i * NJ + j, u = Fd.u[k], v = Fd.v[k];
+        const si = Math.min(NL - 1, Math.max(0, i - v)), sj = j - u;
+        const i0 = Math.floor(si), i1 = Math.min(NL - 1, i0 + 1), fi = si - i0, j0 = Math.floor(sj), fj = sj - j0;
+        const jA = ((j0 % NJ) + NJ) % NJ, jB = (jA + 1) % NJ;
+        const zs = (1 - fi) * ((1 - fj) * Z[i0 * NJ + jA] + fj * Z[i0 * NJ + jB]) + fi * ((1 - fj) * Z[i1 * NJ + jA] + fj * Z[i1 * NJ + jB]);
+        out[k] = Fd.g[k] * zs + Fd.h[k] * Z[k] + Fd.s[k] * N[k];
+      }
+      S.Z = out;
+      for (const p of S.P) { const [u, v] = S.uv(Fd, p.i, p.j); p.j = ((p.j + u) % NJ + NJ) % NJ; p.i = Math.max(0, Math.min(NL - 1, p.i + v));
+        p.tr.push([p.i, p.j]); if (p.tr.length > 11) p.tr.shift(); }
+      if (day % 30 === 0) S.seed();
+      const r = H.rows[$("cLat").value]; S.hov.push(Array.from(S.Z.slice(r * NJ, (r + 1) * NJ))); if (S.hov.length > HOVN) S.hov.shift();
+    };
+    S.draw = (ctx, hctx) => {
+      const Fd = F(sel);
+      paint(ctx, k => divColor(S.Z[k]), true);
+      const r = H.rows[$("cLat").value], y = (NL - 1 - r) * PY;
+      ctx.strokeStyle = "rgba(124,58,237,.8)"; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(NJ * PX, y); ctx.stroke(); ctx.setLineDash([]);
+      if ($("cArrows").checked) { ctx.strokeStyle = "rgba(20,20,25,.45)"; ctx.lineWidth = 1;
+        for (let i = 8; i < NL; i += 16) for (let j = 2; j < NJ; j += 5) { const k = i * NJ + j, x = j * PX + PX / 2, yy = (NL - 1 - i) * PY;
+          const dx = Fd.u[k] * 4.3, dy = -Fd.v[k] * 4.3 * PY / PX * 4; if (Math.hypot(dx, dy) < 1.5) continue;
+          ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + dx, yy + dy); ctx.stroke(); } }
+      if ($("cTrails").checked) { ctx.lineWidth = 1.6;
+        for (const p of S.P) { for (let t = 1; t < p.tr.length; t++) { const [i0, j0] = p.tr[t - 1], [i1, j1] = p.tr[t];
+            if (Math.abs(j1 - j0) > NJ / 2) continue; ctx.strokeStyle = `rgba(17,24,39,${0.15 + 0.75 * t / p.tr.length})`;
+            ctx.beginPath(); ctx.moveTo(j0 * PX + PX / 2, (NL - 1 - i0) * PY); ctx.lineTo(j1 * PX + PX / 2, (NL - 1 - i1) * PY); ctx.stroke(); }
+          const [ie, je] = p.tr[p.tr.length - 1]; ctx.fillStyle = "#111827"; ctx.fillRect(je * PX + PX / 2 - 1.5, (NL - 1 - ie) * PY - 1.5, 3, 3); } }
+      drawHov(hctx, S.hov.length, (t, j) => S.hov[t][j]);
+    };
+    return S;
+  }
+  function drawHov(ctx, n, at) {
+    const img = ctx.createImageData(NJ * 8, HOVN * 2);
+    for (let t = 0; t < HOVN; t++) for (let j = 0; j < NJ; j++) {
+      const col = t < n ? divColor(at(t, j)) : [240, 240, 240];
+      for (let y = 0; y < 2; y++) for (let x = 0; x < 8; x++) { const p = ((t * 2 + y) * NJ * 8 + j * 8 + x) * 4;
+        img.data[p] = col[0]; img.data[p + 1] = col[1]; img.data[p + 2] = col[2]; img.data[p + 3] = 255; } }
+    ctx.putImageData(img, 0, 0);
+    ctx.fillStyle = "rgba(30,30,35,.7)"; ctx.font = "11px system-ui";
+    ctx.fillText("0°E", 2, 12); ctx.fillText("180°", NJ * 4 - 12, 12); ctx.fillText("time ↓ (days)", NJ * 8 - 80, 12);
+  }
+  const A = mkSim("cA"), B = mkSim("cB");
+  const cA = $("cMapA").getContext("2d"), cB = $("cMapB").getContext("2d"), hA = $("cHovA").getContext("2d"), hB = $("cHovB").getContext("2d");
+  let day = 0, run = true;
+  function restart() { let Z0 = new Float32Array(NL * NJ); const N = smoothNoise(); for (let k = 0; k < Z0.length; k++) Z0[k] = N[k];
+    A.reset(Z0); B.reset(Z0); day = 0; drawReal(); drawProf(); }
+  function drawReal() { const key = `${$("cReal").value}|${$("cLat").value}|${$("cSeason").value}`, d = H.data[key];
+    drawHov($("cHovR").getContext("2d"), HOVN, (t, j) => d[t * NJ + j] / 25); }
+  function drawProf() {
+    const c = $("cProf").getContext("2d"), W = 300, Hh = 384, FA = F("cA"), FB = F("cB"); c.clearRect(0, 0, W, Hh);
+    const X = u => W / 2 + u * 9, Y = i => (NL - 1 - i) * PY;
+    c.strokeStyle = "#e5e7eb"; for (const u of [-10, -5, 0, 5, 10]) { c.beginPath(); c.moveTo(X(u), 0); c.lineTo(X(u), Hh); c.stroke(); }
+    c.fillStyle = "#6b6b70"; c.font = "10px system-ui"; for (const u of [-10, 0, 10]) c.fillText(u, X(u) - 6, Hh - 3);
+    for (const [Fd, col] of [[FA, "#c2410c"], [FB, "#1d4ed8"]]) { c.strokeStyle = col; c.lineWidth = 2; c.beginPath();
+      for (let i = 0; i < NL; i++) { let m = 0; for (let j = 0; j < NJ; j++) m += Fd.u[i * NJ + j] * 5; m /= NJ; i ? c.lineTo(X(m), Y(i)) : c.moveTo(X(m), Y(i)); } c.stroke(); }
+    const r = H.rows[$("cLat").value]; let ua = 0, ub = 0, ga = 0, gb = 0, d2 = 0;
+    for (let j = 0; j < NJ; j++) { const k = r * NJ + j; ua += FA.u[k] * 5; ub += FB.u[k] * 5; ga += FA.g[k]; gb += FB.g[k]; d2 += ((FA.u[k] - FB.u[k]) * 5) ** 2; }
+    c.strokeStyle = "rgba(124,58,237,.8)"; c.setLineDash([4, 3]); c.beginPath(); c.moveTo(0, Y(r)); c.lineTo(W, Y(r)); c.stroke(); c.setLineDash([]);
+    $("cStats").innerHTML = `At ${$("cLat").value}: mean eastward speed A <b>${(ua / NJ).toFixed(1)}</b> vs B <b>${(ub / NJ).toFixed(1)}</b> °lon/day; ` +
+      `mean growth g A ${(ga / NJ).toFixed(2)} vs B ${(gb / NJ).toFixed(2)}; RMS cell-by-cell difference in u ${Math.sqrt(d2 / NJ).toFixed(1)} °lon/day ` +
+      `(split-half noise in storm tracks ≈ 0.8–1.4).`;
+  }
+  function tick() {
+    if (run && FV && Object.keys(FV).length) { const N = smoothNoise(); A.step(N, day); B.step(N, day); day++;
+      A.draw(cA, hA); B.draw(cB, hB); $("cDay").textContent = `day ${day}`; }
+    setTimeout(() => requestAnimationFrame(tick), 260);
+  }
+  $("cPlay").onclick = e => { run = !run; e.target.textContent = run ? "pause" : "play"; e.target.classList.toggle("on", run); };
+  $("cReset").onclick = restart;
+  ["cA", "cB", "cSeason"].forEach(id => $(id).onchange = () => { drawProf(); });
+  $("cLat").onchange = () => { A.hov = []; B.hov = []; drawReal(); drawProf(); };
+  $("cReal").onchange = drawReal; $("cSeason").addEventListener("change", drawReal);
+  restart(); tick();
+})();
+
+})();
+</script>
+</body>
+</html>

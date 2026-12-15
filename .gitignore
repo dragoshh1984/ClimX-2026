@@ -3,3 +3,13 @@ __pycache__/
 .ipynb_checkpoints/
 outputs/
 .venv/
+
+# derived competition data used by docs explainers (never redistribute)
+docs/assets/*_data.js
+
+# derived from the true competition dailies (never redistribute)
+experiments/seqgen/analysis/counts.npz
+# third-party papers (copyright)
+docs/*.pdf
+# local tool state
+.claude/

@@ -1,0 +1,20 @@
+{
+ "dG_fold": 1.8178434739870994,
+ "dX_fold": 0.013823729818140784,
+ "truth_change_region_mean": -0.005150761484504725,
+ "truth_change_cell_weighted": 0.0018989699084485695,
+ "G": {
+  "pred_change_region_mean": -0.006374561031231289,
+  "pred_change_cell_weighted": 0.0008477497212344071,
+  "corr_regions": 0.9412496547030944,
+  "rmse_regions": 0.006305196486877612
+ },
+ "G+X": {
+  "pred_change_region_mean": -0.0064934479730705905,
+  "pred_change_cell_weighted": 0.0008320296303614933,
+  "corr_regions": 0.945727501547304,
+  "rmse_regions": 0.006097655004595244,
+  "x_part_region_mean": -2.1608691051696085e-05
+ },
+ "noise_sd_region_median": 0.005517739761885487
+}

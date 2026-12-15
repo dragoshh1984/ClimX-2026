@@ -1,0 +1,18 @@
+{
+ "ssp245_level_2061_80_minus_2005_14": 1.4812450102988972,
+ "nearest_scenario_share": {
+  "ssp126": 0.6744186046511628,
+  "ssp370": 0.0,
+  "ssp585": 0.32558139534883723,
+  "hist": 0.0
+ },
+ "nn_distance_ssp245_median_p90": [
+  0.9031332931029619,
+  1.0384974448536863
+ ],
+ "nn_distance_leave_scenario_out_reference_median_p90": [
+  1.3502479949898465,
+  1.89436584575755
+ ],
+ "years_beyond_reference_p90": []
+}

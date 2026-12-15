@@ -1,0 +1,368 @@
+{
+ "ssp126": {
+  "FD": {
+   "arm": 0.02,
+   "perfF_white": 0.049,
+   "perfF_red": 0.046,
+   "rho_med": 0.07
+  },
+  "SU": {
+   "arm": 0.0416,
+   "perfF_white": 0.0691,
+   "perfF_red": 0.0664,
+   "rho_med": 0.05
+  },
+  "ID": {
+   "arm": 0.0287,
+   "perfF_white": 0.0526,
+   "perfF_red": 0.049,
+   "rho_med": 0.07
+  },
+  "TR": {
+   "arm": 0.0929,
+   "perfF_white": 0.13,
+   "perfF_red": 0.127,
+   "rho_med": 0.05
+  },
+  "GSL": {
+   "arm": 0.5463,
+   "perfF_white": 0.56,
+   "perfF_red": 0.5591,
+   "rho_med": 0.05
+  },
+  "TXx": {
+   "arm": 0.0177,
+   "perfF_white": 0.0353,
+   "perfF_red": 0.0336,
+   "rho_med": 0.06
+  },
+  "TNn": {
+   "arm": -0.0075,
+   "perfF_white": 0.0203,
+   "perfF_red": 0.017,
+   "rho_med": 0.07
+  },
+  "WSDI": {
+   "arm": 0.0363,
+   "perfF_white": 0.0637,
+   "perfF_red": 0.0585,
+   "rho_med": 0.11
+  },
+  "CSDI": {
+   "arm": -0.0122,
+   "perfF_white": 0.0091,
+   "perfF_red": 0.0084,
+   "rho_med": 0.01
+  },
+  "Rx5day": {
+   "arm": -0.0108,
+   "perfF_white": 0.0014,
+   "perfF_red": 0.0011,
+   "rho_med": 0.0
+  },
+  "CDD": {
+   "arm": -0.0125,
+   "perfF_white": 0.0003,
+   "perfF_red": 0.0001,
+   "rho_med": 0.0
+  },
+  "CWD": {
+   "arm": -0.0117,
+   "perfF_white": 0.0009,
+   "perfF_red": 0.0007,
+   "rho_med": 0.0
+  },
+  "R95p": {
+   "arm": -0.0123,
+   "perfF_white": 0.0022,
+   "perfF_red": 0.0015,
+   "rho_med": 0.01
+  },
+  "SDII": {
+   "arm": -0.0125,
+   "perfF_white": 0.0017,
+   "perfF_red": 0.0012,
+   "rho_med": 0.01
+  },
+  "R10mm": {
+   "arm": -0.0142,
+   "perfF_white": 0.0013,
+   "perfF_red": 0.0002,
+   "rho_med": 0.02
+  },
+  "arm": 0.046,
+  "perfF_white": 0.0665,
+  "perfF_red": 0.0647,
+  "hf_skill_top_years": [
+   [
+    2100,
+    26.097
+   ],
+   [
+    2099,
+    3.7
+   ],
+   [
+    2098,
+    2.473
+   ],
+   [
+    2097,
+    1.583
+   ],
+   [
+    2096,
+    1.107
+   ],
+   [
+    2095,
+    0.705
+   ]
+  ],
+  "hf_skill_total": 31.139
+ },
+ "ssp370": {
+  "FD": {
+   "arm": 0.2084,
+   "perfF_white": 0.261,
+   "perfF_red": 0.2576,
+   "rho_med": 0.07
+  },
+  "SU": {
+   "arm": 0.3221,
+   "perfF_white": 0.3504,
+   "perfF_red": 0.3472,
+   "rho_med": 0.07
+  },
+  "ID": {
+   "arm": 0.1972,
+   "perfF_white": 0.2245,
+   "perfF_red": 0.2207,
+   "rho_med": 0.07
+  },
+  "TR": {
+   "arm": 0.3896,
+   "perfF_white": 0.4233,
+   "perfF_red": 0.4205,
+   "rho_med": 0.06
+  },
+  "GSL": {
+   "arm": 0.5934,
+   "perfF_white": 0.611,
+   "perfF_red": 0.609,
+   "rho_med": 0.05
+  },
+  "TXx": {
+   "arm": 0.3195,
+   "perfF_white": 0.3375,
+   "perfF_red": 0.3356,
+   "rho_med": 0.08
+  },
+  "TNn": {
+   "arm": 0.2051,
+   "perfF_white": 0.2333,
+   "perfF_red": 0.2304,
+   "rho_med": 0.08
+  },
+  "WSDI": {
+   "arm": 0.464,
+   "perfF_white": 0.485,
+   "perfF_red": 0.4812,
+   "rho_med": 0.15
+  },
+  "CSDI": {
+   "arm": 0.0056,
+   "perfF_white": 0.0335,
+   "perfF_red": 0.0328,
+   "rho_med": 0.0
+  },
+  "Rx5day": {
+   "arm": -0.0058,
+   "perfF_white": 0.0068,
+   "perfF_red": 0.0064,
+   "rho_med": 0.01
+  },
+  "CDD": {
+   "arm": -0.0069,
+   "perfF_white": 0.0055,
+   "perfF_red": 0.0043,
+   "rho_med": 0.02
+  },
+  "CWD": {
+   "arm": -0.0063,
+   "perfF_white": 0.005,
+   "perfF_red": 0.0048,
+   "rho_med": 0.01
+  },
+  "R95p": {
+   "arm": 0.0089,
+   "perfF_white": 0.0225,
+   "perfF_red": 0.0206,
+   "rho_med": 0.04
+  },
+  "SDII": {
+   "arm": 0.0031,
+   "perfF_white": 0.0167,
+   "perfF_red": 0.0156,
+   "rho_med": 0.03
+  },
+  "R10mm": {
+   "arm": -0.0007,
+   "perfF_white": 0.0136,
+   "perfF_red": 0.0116,
+   "rho_med": 0.04
+  },
+  "arm": 0.1798,
+  "perfF_white": 0.202,
+  "perfF_red": 0.1999,
+  "hf_skill_top_years": [
+   [
+    2100,
+    25.641
+   ],
+   [
+    2099,
+    3.604
+   ],
+   [
+    2098,
+    2.41
+   ],
+   [
+    2097,
+    1.605
+   ],
+   [
+    2096,
+    1.108
+   ],
+   [
+    2095,
+    0.778
+   ]
+  ],
+  "hf_skill_total": 27.281
+ },
+ "ssp585": {
+  "FD": {
+   "arm": 0.2568,
+   "perfF_white": 0.298,
+   "perfF_red": 0.2953,
+   "rho_med": 0.07
+  },
+  "SU": {
+   "arm": 0.3946,
+   "perfF_white": 0.4408,
+   "perfF_red": 0.437,
+   "rho_med": 0.06
+  },
+  "ID": {
+   "arm": 0.2668,
+   "perfF_white": 0.2948,
+   "perfF_red": 0.2921,
+   "rho_med": 0.07
+  },
+  "TR": {
+   "arm": 0.4663,
+   "perfF_white": 0.5168,
+   "perfF_red": 0.5128,
+   "rho_med": 0.07
+  },
+  "GSL": {
+   "arm": 0.6016,
+   "perfF_white": 0.6151,
+   "perfF_red": 0.6085,
+   "rho_med": 0.05
+  },
+  "TXx": {
+   "arm": 0.4156,
+   "perfF_white": 0.4465,
+   "perfF_red": 0.4441,
+   "rho_med": 0.09
+  },
+  "TNn": {
+   "arm": 0.2896,
+   "perfF_white": 0.3287,
+   "perfF_red": 0.3255,
+   "rho_med": 0.08
+  },
+  "WSDI": {
+   "arm": 0.5627,
+   "perfF_white": 0.6083,
+   "perfF_red": 0.6028,
+   "rho_med": 0.17
+  },
+  "CSDI": {
+   "arm": 0.0039,
+   "perfF_white": 0.0348,
+   "perfF_red": 0.0346,
+   "rho_med": 0.0
+  },
+  "Rx5day": {
+   "arm": -0.0039,
+   "perfF_white": 0.0111,
+   "perfF_red": 0.0109,
+   "rho_med": 0.0
+  },
+  "CDD": {
+   "arm": -0.0064,
+   "perfF_white": 0.0113,
+   "perfF_red": 0.0107,
+   "rho_med": 0.01
+  },
+  "CWD": {
+   "arm": -0.0058,
+   "perfF_white": 0.0095,
+   "perfF_red": 0.0093,
+   "rho_med": 0.0
+  },
+  "R95p": {
+   "arm": 0.0168,
+   "perfF_white": 0.0348,
+   "perfF_red": 0.0333,
+   "rho_med": 0.03
+  },
+  "SDII": {
+   "arm": 0.011,
+   "perfF_white": 0.0289,
+   "perfF_red": 0.0279,
+   "rho_med": 0.02
+  },
+  "R10mm": {
+   "arm": 0.0057,
+   "perfF_white": 0.0248,
+   "perfF_red": 0.0233,
+   "rho_med": 0.03
+  },
+  "arm": 0.2184,
+  "perfF_white": 0.2469,
+  "perfF_red": 0.2445,
+  "hf_skill_top_years": [
+   [
+    2100,
+    25.135
+   ],
+   [
+    2099,
+    3.561
+   ],
+   [
+    2098,
+    2.355
+   ],
+   [
+    2097,
+    1.567
+   ],
+   [
+    2096,
+    1.052
+   ],
+   [
+    2095,
+    0.744
+   ]
+  ],
+  "hf_skill_total": 25.375
+ }
+}

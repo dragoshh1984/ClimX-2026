@@ -37,6 +37,8 @@ class Spec:
     src_u: np.ndarray                  # (n_target,) year index into the combined 1850->2100 series
     add: np.ndarray | None             # (3, n_target, 12, C) additive temperature adjustment, K
     mult: np.ndarray | None            # (n_target, 12, C) multiplicative pr adjustment
+    pr_key: list[str] | None = None    # optional separate pr source (field-level combination); None = same
+    pr_u: np.ndarray | None = None
 
 
 @dataclass
@@ -70,7 +72,8 @@ def render(spec: Spec, extra_add: np.ndarray | None = None,
     n_t = len(spec.src_u)
     out = {}
     for vi, v in enumerate(ALL_VARS):
-        days = np.stack([_SERIES[k][v][u] for k, u in zip(spec.src_key, spec.src_u)])  # (n_t, 365, C)
+        keys, us = (spec.pr_key, spec.pr_u) if (v == "pr" and spec.pr_key is not None) else (spec.src_key, spec.src_u)
+        days = np.stack([_SERIES[k][v][u] for k, u in zip(keys, us)])  # (n_t, 365, C)
         if v == "pr":
             m = np.ones((n_t, 12, days.shape[2]), dtype=np.float32)
             if spec.mult is not None:

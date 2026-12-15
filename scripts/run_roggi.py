@@ -92,8 +92,12 @@ def prepare(data_dir: Path) -> dict:
                 ann_sd=ann_sd, mask=mask, hist_gmt=hist.gmt - g_pi)
 
 
-def fold_context(P: dict, target: str, train: list[str]) -> tuple[M.FoldContext, dict]:
-    emu = GmtEmulator().fit(
+def fold_context(P: dict, target: str, train: list[str],
+                 taus: tuple[float, ...] = (4.0, 100.0)) -> tuple[M.FoldContext, dict]:
+    # taus = (fast, slow) two-box, or (fast, mid, slow) three-box
+    if len(taus) not in (2, 3):
+        raise ValueError(f"taus must have 2 or 3 entries, got {taus}")
+    emu = GmtEmulator(fast=taus[0], slow=taus[-1], mid=taus[1] if len(taus) == 3 else None).fit(
         [(P["forc"][train[0]], P["gmt_raw"][train[0]], np.arange(251) < N_HIST)]
         + [(P["forc"][s], P["gmt_raw"][s], np.arange(251) >= N_HIST) for s in train])
     ghat = emu.predict(P["forc"][target])[N_HIST:]

@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClimX — the best LB solution, explained (qshift_cal364, LB 0.09812)</title>
+<style>
+:root{--ink:#1d2327;--muted:#5d6b75;--rule:#d9dee2;--surface:#fff;--bg:#f7f6f2;--cold:#2f6fb0;--hot:#c2452d;--good:#2e7d4f;--warn:#b07a12;
+--serif:Charter,"Bitstream Charter","Sitka Text",Cambria,Georgia,serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--ink:#e6e8ea;--muted:#9aa6af;--rule:#3a4248;--surface:#1f2428;--bg:#171b1e;--cold:#6ea8e6;--hot:#e8775f;--good:#5fbf86;--warn:#e0ad4a}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--serif);font-size:17.5px;line-height:1.6}
+header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--rule)}
+header.top nav{max-width:1100px;margin:0 auto;padding:8px 20px;display:flex;flex-wrap:wrap;gap:4px 14px;font-family:var(--sans);font-size:.82rem}
+header.top a{color:var(--muted);text-decoration:none}header.top a:hover{color:var(--ink)}
+main{max-width:1100px;margin:0 auto;padding:10px 20px 80px}
+h1{font-family:var(--sans);font-weight:800;font-size:2.05rem;line-height:1.15;margin:1.2em 0 .2em;letter-spacing:-.01em}
+h2{font-family:var(--sans);font-weight:800;font-size:1.45rem;margin:2.4em 0 .4em;padding-top:.4em;border-top:2px solid var(--ink);scroll-margin-top:60px}
+h3{font-family:var(--sans);font-weight:700;font-size:1.12rem;margin:1.6em 0 .3em;scroll-margin-top:60px}
+h4{font-family:var(--sans);font-size:1rem;margin:1.2em 0 .2em}
+p,li{max-width:800px}
+.sub{font-family:var(--sans);color:var(--muted);font-size:.95rem;margin-top:0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:1em 0}
+@media (max-width:820px){.pair{grid-template-columns:1fr}}
+.plain,.precise{border-radius:6px;padding:12px 16px;background:var(--surface);border:1px solid var(--rule)}
+.plain{border-left:4px solid var(--good)}.precise{border-left:4px solid var(--cold)}
+.plain::before,.precise::before{display:block;font-family:var(--sans);font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.plain::before{content:"Plain";color:var(--good)}.precise::before{content:"Precise";color:var(--cold)}
+.box{border-radius:6px;padding:12px 16px;background:var(--surface);border:1px solid var(--rule);margin:1em 0;max-width:860px}
+.box.ml{border-left:4px solid #8a5cc2}.box.ml::before{content:"Machine-learning view";}
+.box.prob{border-left:4px solid var(--warn)}.box.prob::before{content:"Probability view";}
+.box.math{border-left:4px solid var(--cold)}.box.math::before{content:"Math";}
+.box.warn{border-left:4px solid var(--hot)}.box.warn::before{content:"Pitfall";}
+.box.ex{border-left:4px solid var(--good)}.box.ex::before{content:"Worked example (real numbers)";}
+.box::before{display:block;font-family:var(--sans);font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;color:var(--muted)}
+.box:not(.ml):not(.prob):not(.math):not(.warn):not(.ex)::before{content:none}
+code,.mono{font-family:var(--mono);font-size:.86em;background:color-mix(in srgb,var(--rule) 45%,transparent);padding:1px 4px;border-radius:3px}
+table{border-collapse:collapse;font-family:var(--sans);font-size:.86rem;margin:.8em 0;background:var(--surface)}
+th,td{border:1px solid var(--rule);padding:5px 9px;text-align:left;vertical-align:top}
+th{background:color-mix(in srgb,var(--rule) 40%,transparent)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.neg{color:var(--hot)}.pos{color:var(--good)}
+math{font-size:1.05em}
+math[display="block"]{margin:.6em 0;overflow-x:auto}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:1.2em 0;font-family:var(--sans);font-size:.83rem}
+.flow .st{flex:1 1 150px;background:var(--surface);border:1px solid var(--rule);border-top:4px solid var(--cold);border-radius:6px;padding:8px 10px}
+.flow .st b{display:block;font-size:.9rem;margin-bottom:2px}
+.flow .st.d{border-top-color:var(--warn)}.flow .st.r{border-top-color:var(--good)}.flow .st.s{border-top-color:var(--hot)}
+.flow .ar{align-self:center;color:var(--muted);font-size:1.2rem}
+.fig{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:10px;margin:1em 0;max-width:860px}
+.fig .cap{font-family:var(--sans);font-size:.8rem;color:var(--muted);margin-top:4px}
+svg text{font-family:var(--sans);fill:var(--ink)}
+.toc{columns:2;font-family:var(--sans);font-size:.9rem;max-width:800px}
+.toc a{color:var(--cold);text-decoration:none}
+/* glossary popovers */
+.gterm{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;border-bottom:1.5px dotted var(--cold);cursor:help;text-align:inherit;line-height:inherit}
+.gterm:hover,.gterm[aria-expanded="true"]{background:color-mix(in srgb,var(--cold) 14%,transparent);border-bottom-style:solid}
+#gpop{position:absolute;z-index:50;max-width:min(470px,calc(100vw - 24px));background:var(--surface);border:1px solid var(--rule);border-top:3px solid var(--cold);border-radius:5px;padding:12px 14px;box-shadow:0 8px 28px rgba(0,0,0,.18);font-family:var(--sans);font-size:.86rem;line-height:1.45;display:none}
+#gpop h5{margin:0 0 4px;font-size:.98rem}
+#gpop p{margin:.4em 0}
+#gpop .lab{font-weight:700;font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:4px}
+#gpop .gl{margin-top:6px}#gpop .gl a{color:var(--cold)}
+.ghint{font-family:var(--sans);font-size:.85rem;color:var(--muted)}
+.gcat{font-family:var(--sans);font-weight:800;font-size:1.05rem;margin:1.8em 0 .3em;padding-bottom:3px;border-bottom:1.5px solid var(--ink)}
+.gentry{padding:10px 0;border-bottom:1px solid var(--rule);max-width:860px;scroll-margin-top:64px}
+.gentry h4{margin:0 0 2px}.gentry p{margin:.25em 0;font-size:.95rem}
+.gentry .lab{font-family:var(--sans);font-weight:700;font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:4px}
+.gentry:target{background:color-mix(in srgb,var(--cold) 10%,transparent)}
+</style>
+</head>
+<body>
+<header class="top"><nav>
+<a href="#top"><b>qshift_cal364</b></a><a href="#s1">1 Answer</a><a href="#s2">2 Problem</a><a href="#s3">3 Metric</a><a href="#s4">4 GMT</a><a href="#s5">5 Quantiles</a><a href="#s6">6 Shift model</a><a href="#s7">7 Donors</a><a href="#s8">8 QDM</a><a href="#s9">9 Indices</a><a href="#s10">10 Calendar</a><a href="#s11">11 Validation</a><a href="#s12">12 Rules</a><a href="#s13">13 Limits</a><a href="#glossary">Glossary</a>
+</nav></header>
+<main id="top">
+<h1>The best leaderboard solution, from the inside</h1>
+<p class="sub"><code>pangolin_qdm_shift_g-g2-gslow-co2-gaer-aer_cal364_s0</code> · Kaggle public LB <b>0.09812</b> (ref 58916072, submitted 2026-11-26 02:07) · LOSO 0.0379 / 0.1775 / 0.2183 (SSP1-2.6 / 3-7.0 / 5-8.5) · written 2026-11-27</p>
+<p class="ghint">Terms with a <span class="gterm" aria-hidden="true">dotted underline</span> open a definition when you click (or hover) them: a plain sentence, the precise definition, and where relevant the machine-learning or probability reading. All of them are collected in the <a href="#glossary">Glossary</a> at the end. Every number on this page comes from this repository's logs and code, not from memory.</p>
+
+<div class="toc">
+<a href="#s1">1. The answer in one picture</a><br><a href="#s2">2. The problem as a learning problem</a><br><a href="#s3">3. The metric, and what it can and cannot see</a><br><a href="#s4">4. Step 1 — global temperature emulator</a><br><a href="#s5">5. Step 2 — monthly quantiles as the target</a><br><a href="#s6">6. Step 3 — the shift model (ridge)</a><br><a href="#s7">7. Step 4 — donor years</a><br><a href="#s8">8. Step 5 — quantile delta mapping</a><br><a href="#s9">9. Step 6 — indices, then average</a><br><a href="#s10">10. Step 7 — the 364-day calendar</a><br><a href="#s11">11. Validation and the leaderboard</a><br><a href="#s12">12. Why it is legal</a><br><a href="#s13">13. Where it loses, and what that means</a><br><a href="#glossary">Glossary</a>
+</div>
+
+<!-- ============================================================ 1 -->
+<h2 id="s1">1. The answer in one picture</h2>
+<div class="pair">
+<div class="plain">To make one fake year of SSP2-4.5 weather for, say, 2060, we <b>pick a real year</b> from the training simulations whose world was about as warm as 2060 will be. Then we <b>nudge every day</b> of that real year by how much a small statistical model says the climate differs between the two years. Each day's nudge depends on whether it was a hot, cold, wet or dry day for its month. We do that 243 times with different picked years, compute the 15 extreme indices on each fake year, and average the 243 results. That average is the submission.</div>
+<div class="precise">A <span class="gterm" data-k="emulator">single emulator</span> = <span class="gterm" data-k="analog">analogue resampling</span> + <span class="gterm" data-k="qdm">quantile delta mapping</span>. For target year t: draw a <span class="gterm" data-k="donor">donor</span> year d from the training <span class="gterm" data-k="pool">pool</span> with probability ∝ <span class="gterm" data-k="kernel">Gaussian kernel</span> in global-mean temperature (h = 0.6 K), plus a fitted <span class="gterm" data-k="anchor">shared-start anchor</span> in 2015. Map each donor day x through x + [Q̂<sub>t</sub>(p) − Q̂<sub>d</sub>(p)], where p is the day's rank within its month and Q̂ is a per-cell <span class="gterm" data-k="ridge">ridge</span> regression of the monthly <span class="gterm" data-k="quantile">quantiles</span> on forcing predictors. Emit fields on the 364-day 2100 <span class="gterm" data-k="calendar">calendar</span>, compute the <span class="gterm" data-k="etccdi">ETCCDI</span> indices per realization, and take the unweighted mean over n = 243.</div>
+</div>
+
+<div class="flow">
+<div class="st"><b>① Forcings</b>CO₂, CH₄, N₂O, SO₂, BC, OM per year (SSP2-4.5 inputs, given)</div><div class="ar">→</div>
+<div class="st"><b>② GMT emulator</b>two-box filter + linear fit → Ĝ(year). 2100: 2.33 K</div><div class="ar">→</div>
+<div class="st"><b>③ Shift model</b>ridge per cell: monthly quantiles ← [Ĝ, Ĝ², Ĝ<sub>slow</sub>, lnCO₂, global aer., local aer.]</div><div class="ar">→</div>
+<div class="st d"><b>④ Donor draw</b>243 real training years per target year, p ∝ exp(−ΔG²/2·0.6²)</div><div class="ar">→</div>
+<div class="st r"><b>⑤ QDM render</b>each donor day moved by Q̂<sub>target</sub>(rank) − Q̂<sub>donor</sub>(rank)</div><div class="ar">→</div>
+<div class="st s"><b>⑥ Indices</b>15 ETCCDI indices per realization, 2100 on 364 days, then unweighted mean</div>
+</div>
+
+<p>There is <b>no neural network</b> in it. The "pangolin" part is an older donor-sampling emulator from the <code>aside/roggi</code> branch. The "qdm_shift" part replaced pangolin's crude per-month mean shift with a quantile-by-quantile shift from a regularized linear model. The "cal364" part fixed a calendar mistake that alone was worth +0.048 on the LB.</p>
+
+<!-- ============================================================ 2 -->
+<h2 id="s2">2. The problem as a learning problem</h2>
+<div class="pair">
+<div class="plain">A climate model was run for four futures. We get the daily weather of three of them (plus 1850–2014 history), and only the greenhouse-gas and pollution inputs of the fourth, SSP2-4.5. We must invent SSP2-4.5's daily weather well enough that its yearly extremes match what the real model produced. That is impossible day by day, because weather is chaotic. What <i>is</i> possible is getting the <i>expected</i> extremes right, year by year and place by place.</div>
+<div class="precise"><b>Input</b>: forcing time series f<sub>s</sub>(y) for scenario s (global GHG concentrations, global and gridded aerosol emissions). <b>Output</b>: daily tas, tasmax, tasmin (K) and pr (mm/day) on the 192 × 288 grid for 2015–2100. <b>Score</b>: 15 annual indices I<sub>k</sub>(y, cell) computed by the organizers' code from our fields, compared with the same indices of the one NorESM2-MM SSP2-4.5 run through <span class="gterm" data-k="rnnse">rnNSE</span>. <b>Training data</b>: historical 1850–2014 (165 y) + SSP1-2.6, SSP3-7.0, SSP5-8.5 2015–2100 (86 y each).</div>
+</div>
+
+<div class="box prob">
+<p>Write the truth as one sample: X<sub>245</sub> ~ p(X | f<sub>245</sub>, initial state). The climate model is deterministic, but tiny initial-state differences grow chaotically, so for any purpose beyond a few weeks, the weather is a draw from a distribution set by the forcing. This is <span class="gterm" data-k="internal">internal variability</span>.</p>
+<p>Any index value then splits into <b>forced signal + noise</b>: I(y) = μ<sub>I</sub>(f, y) + ε(y), where μ<sub>I</sub> = E[I | forcing] and ε is the part no emulator can know. Under squared error, the best possible prediction of a random quantity is its <span class="gterm" data-k="condexp">conditional expectation</span>. So the target the whole pipeline aims at is μ<sub>I</sub>(f<sub>245</sub>, y), per index, year and cell.</p>
+</div>
+
+<div class="box ml">
+<p>The setup is <b>conditional generative modelling under distribution shift</b>, with a twist: we are not scored on samples, only on a <b>deterministic summary</b> (the mean index). In ML terms the submission is a <span class="gterm" data-k="mc">Monte Carlo estimator</span> of E[g(X) | f], with g = the index code. You need a sampler whose g-expectations are right; its individual samples can be anything plausible.</p>
+<p>The <span class="gterm" data-k="groups">grouping unit</span> is the scenario. Rows within a scenario share one weather realization and one forcing trajectory, so validation must hold out whole scenarios (<span class="gterm" data-k="loso">LOSO</span>), never random years. SSP2-4.5's forcing lies <b>between</b> the training scenarios (an interpolation task), which is why smooth, low-capacity models in a few forcing predictors win here.</p>
+</div>
+
+<!-- ============================================================ 3 -->
+<h2 id="s3">3. The metric, and what it can and cannot see</h2>
+<p>For each index k and grid cell c, the organizers compare our 86-year series p(y) with the truth t(y):</p>
+<math display="block"><mrow><msub><mi>NSE</mi><mi>c</mi></msub><mo>=</mo><mn>1</mn><mo>−</mo><mfrac><mrow><mfrac><mn>1</mn><mn>86</mn></mfrac><munder><mo>∑</mo><mi>y</mi></munder><msup><mrow><mo>(</mo><mi>t</mi><mo>(</mo><mi>y</mi><mo>)</mo><mo>−</mo><mi>p</mi><mo>(</mo><mi>y</mi><mo>)</mo><mo>)</mo></mrow><mn>2</mn></msup></mrow><mrow><msub><mi>Var</mi><mi>y</mi></msub><mo>[</mo><mi>t</mi><mo>]</mo></mrow></mfrac><mo>,</mo><mspace width="2em"/><msub><mi>nNSE</mi><mi>c</mi></msub><mo>=</mo><mfrac><msub><mi>NSE</mi><mi>c</mi></msub><mrow><mn>2</mn><mo>−</mo><msub><mi>NSE</mi><mi>c</mi></msub></mrow></mfrac></mrow></math>
+<p>Then a cos(latitude)-weighted mean of nNSE inside each <span class="gterm" data-k="ar6">AR6 region</span>; the regions get equal weight; the 15 indices get equal weight. Cells whose truth variance is ≤ 10⁻⁶ are skipped. (Re-implemented exactly in <code>src/climx/metric_full.py</code>.)</p>
+
+<div class="pair">
+<div class="plain"><span class="gterm" data-k="nse">NSE</span> asks: "is your error smaller than just how much the truth jumps around?" 1 is perfect. 0 means you did as well as predicting the truth's own average every year. Negative is worse than that. The 2−NSE squashing keeps one terrible cell from dragging the score to −∞ (the worst a cell can do is −1). Because every region counts the same, a few hundred Antarctic or Saharan cells weigh as much as all of Europe.</div>
+<div class="precise">NSE is the coefficient of determination R² against the truth's own mean: 1 − MSE/Var(t). The map NSE ↦ NSE/(2 − NSE) is monotone, sends 1→1, 0→0, −∞→−1 (increasing, convex, slope → 0 as NSE → −∞). So one disastrous cell costs at most −1, but the <i>mean</i> over cells still penalizes a tail of bad cells more than a median would. Region equalization makes small regions (EAN, SAH, ARP, CAR…) as influential as big ones.</div>
+</div>
+
+<div class="box prob">
+<h4 style="margin-top:0">The noise ceiling: why SSP1-2.6 scores ~0.04 and SSP5-8.5 ~0.22</h4>
+<p>Suppose we predicted the exact forced mean, p(y) = μ(y). Then MSE = Var(ε) = σ², and Var(t) = Var(μ) + σ², so</p>
+<math display="block"><mrow><msup><mi>NSE</mi><mo>*</mo></msup><mo>=</mo><mfrac><mrow><mi>Var</mi><mo>(</mo><mi>μ</mi><mo>)</mo></mrow><mrow><mi>Var</mi><mo>(</mo><mi>μ</mi><mo>)</mo><mo>+</mo><msup><mi>σ</mi><mn>2</mn></msup></mrow></mfrac><mo>=</mo><mtext>signal fraction</mtext></mrow></math>
+<p>The best possible NSE per cell is the share of the truth's year-to-year variance that is forced. Under SSP1-2.6 the warming flattens after 2050, Var(μ) is tiny for most indices, and even a perfect emulator scores close to 0. Under SSP5-8.5 the trend is large and the ceiling is high. This is why the folds differ by 5× and why <b>a small gain on SSP1-2.6 can hide inside noise</b>.</p>
+<p>The audit of this solution (journal 2026-11-25 22:30) measured, per land cell over 3 folds: bias² 1–2 %, slow (21-year) error 4–5 %, fast year-to-year residual <b>92–94 %</b> of the MSE. Most of the remaining error is the truth's own weather, which nothing can predict.</p>
+</div>
+
+<div class="box warn">
+<p><b>Averaging is the right call, not a hedge.</b> If you submitted one sample instead of a mean, its error would be ε<sub>pred</sub> − ε<sub>truth</sub>, with variance 2σ², which doubles the irreducible MSE. With the mean of n realizations, the extra variance is σ²/n; at n = 243 that is 0.4 % of σ². An independent probe found score ≈ a − 0.4/K in the effective number of distinct donors K. That is the averaging law, measured.</p>
+</div>
+
+<!-- ============================================================ 4 -->
+<h2 id="s4">4. Step 1 — the global-mean temperature emulator (Ĝ)</h2>
+<div class="pair">
+<div class="plain">Almost every forced change in local weather scales with how warm the planet is. So the first job is to predict the global average temperature of SSP2-4.5 from its gas and pollution inputs alone. We use the simplest physics that works: the planet warms in response to the gases, quickly (a few years) and slowly (centuries, the deep ocean), and sulphate pollution cools it.</div>
+<div class="precise">Ĝ(y) = β₀ + Σ<sub>τ∈{2,1000}</sub> [β<sub>τ</sub> · EMA<sub>τ</sub>(F<sub>GHG</sub>)(y) + γ<sub>τ</sub> · EMA<sub>τ</sub>(SO₂/s̄)(y)], a <span class="gterm" data-k="twobox">two-box energy-balance</span> response. F<sub>GHG</sub> = 5.35 ln(CO₂/278) + 0.036(√CH₄ − √722) + 0.12(√N₂O − √270) W m⁻² (<span class="gterm" data-k="myhre">Myhre-style</span>). Fitted by ridge (10⁻³, unpenalized intercept) on historical + training SSP years against the annual GMT anomaly. Train RMSE 0.18 K; deployment Ĝ(2100) = 2.33 K. Code: <code>src/climx/emulate.py</code>.</div>
+</div>
+<div class="box math">
+<p>The <span class="gterm" data-k="ema">exponential filter</span> EMA<sub>τ</sub>: a<sub>y</sub> = a<sub>y−1</sub> + (x<sub>y</sub> − a<sub>y−1</sub>)/τ. It is the discrete solution of C·dT/dt = F − λT for one heat reservoir with time constant τ = C/λ. Its response to a forcing step is 1 − (1 − 1/τ)<sup>y</sup> ≈ 1 − e<sup>−y/τ</sup>. Two reservoirs give two such terms; the regression learns their amplitudes (the inverse <span class="gterm" data-k="sensitivity">feedback</span> strengths).</p>
+<p>τ = 2 y is the mixed-layer ocean (responds within years). τ = 1000 y over a 251-year record is almost a <i>running sum</i> / 1000 = cumulative forcing. That is a proxy for heat committed to the deep ocean, which keeps warming even when forcing stabilizes (important for SSP1-2.6 after 2050).</p>
+</div>
+<div class="box ml">
+<p>A <span class="gterm" data-k="featureeng">physics-informed feature map</span> plus linear regression: 5 features, 337 training years per LOSO fold (165 historical + 2·86) or 423 for the submission (165 + 3·86), so variance is negligible. The model's inductive bias (linear in filtered forcing) is what lets it <b>extrapolate in time</b> and <b>interpolate across scenarios</b>. A flexible learner (a GBM on raw forcing) cannot see the 1000-year memory and would match the training curves while getting SSP2-4.5's post-2050 trajectory wrong.</p>
+<p>The emulator is refitted <b>inside every LOSO fold</b> on the training scenarios only (<code>Fold.__init__</code>), so the held-out scenario's GMT never leaks into its own Ĝ.</p>
+</div>
+<p>Two different "G"s are used later, and the difference matters:</p>
+<table><tr><th>symbol</th><th>what</th><th>used for</th></tr>
+<tr><td>Ĝ<sub>s</sub>(y)</td><td>emulator output from forcing (any scenario, incl. the target)</td><td>shift-model predictors; the target side of the donor kernel</td></tr>
+<tr><td>G<sub>sm</sub>(y)</td><td>the training run's <i>true</i> GMT anomaly, 21-year centred running mean</td><td>the donor side of the kernel (how warm that real year's world was, without its own weather noise)</td></tr></table>
+
+<!-- ============================================================ 5 -->
+<h2 id="s5">5. Step 2 — monthly quantiles as the thing to model</h2>
+<div class="pair">
+<div class="plain">Instead of modelling every day, we summarize each month of each year at each cell by 7 numbers per variable: the 2 %, 10 %, 25 %, 50 %, 75 %, 90 % and 98 % values of the daily temperatures, and the 30 %…99 % values of daily rain. Extremes live in the edges of these distributions, so we keep the edges, not just the average.</div>
+<div class="precise">Q<sub>s</sub>(y, m, v, ℓ, c) = empirical <span class="gterm" data-k="quantile">quantile</span> at level ℓ of the ~30 daily values of variable v in month m of year y at cell c. Levels: temperatures {.02,.10,.25,.50,.75,.90,.98}; pr {.30,.50,.70,.80,.90,.95,.99} over <i>all</i> days, dry ones included, in log1p(mm/day) space. Shape per scenario: (251, 12, 4, 7, C), i.e. E = 12·4·7 = <b>336 targets per cell and year</b>. Code: <code>tformer_prep.month_quantiles</code>, <code>TD.q_transform</code>.</div>
+</div>
+<div class="box prob">
+<p>A quantile function Q(ℓ) = F⁻¹(ℓ) describes a distribution completely, and a few levels describe its location, spread and tails. It is the natural coordinate for <span class="gterm" data-k="transport">distribution mapping</span>: in one dimension, the optimal way to move one distribution onto another, the monotone <span class="gterm" data-k="ot">optimal transport</span> map, is exactly x ↦ Q<sub>new</sub>(F<sub>old</sub>(x)). Matching quantiles is matching distributions.</p>
+<p><b>Why log1p for rain:</b> rain is skewed and multiplicative ("10 % wetter" is natural, "+1 mm" is not). In log space a shift is a ratio, the distribution is closer to symmetric, and the expm1 back-transform cannot produce negative rain.</p>
+<p><b>Why 0.98 is enough for TXx:</b> a month's hottest of ~30 days sits at rank position ≈ (30 − 0.5)/30 ≈ 0.984. The flat extrapolation beyond 0.98 moves it by the 0.98 change, which is close to its own.</p>
+</div>
+
+<!-- ============================================================ 6 -->
+<h2 id="s6">6. Step 3 — the shift model: ridge regression of quantiles on forcing</h2>
+<div class="pair">
+<div class="plain">For each grid cell we fit a straight-line model: "how does each of the 336 monthly quantile numbers depend on global warming, on CO₂, on global pollution and on local pollution?" We fit it on all training years. Then we ask it about SSP2-4.5's inputs. To keep the model from inventing effects out of the six inputs that all rise together, we penalize every effect except plain warming (<span class="gterm" data-k="ridge">ridge</span>).</div>
+<div class="precise">Per cell c and target e (336 of them): Q̂<sub>e,c</sub>(x) = A<sub>e,c</sub> + Σ<sub>j</sub> B<sub>c,j,e</sub> z<sub>j</sub>, z = (x − x̄)/s (standardized over training rows × cells). 13 predictors: Ĝ, Ĝ², Ĝ<sub>slow</sub> = EMA<sub>100</sub>(Ĝ), lnCO₂, log1p of global SO₂/BC/OM relative to their historical mean (3), local SO₂/BC/OM raw and with 4-year memory (6). Closed form per cell: B = (Z<sub>c</sub>ᵀZ<sub>c</sub> + R·diag(λ…))⁻¹Z<sub>c</sub>ᵀY<sub>c</sub>, penalty 10⁻⁶ on Ĝ, λ on the rest; R = rows. Code: <code>src/climx/shift.py</code>, <code>run_tformer.shift_fit</code>.</div>
+</div>
+
+<div class="box math">
+<math display="block"><mrow><msub><mover><mi>B</mi><mo>^</mo></mover><mi>c</mi></msub><mo>=</mo><munder><mi>argmin</mi><mi>B</mi></munder><munderover><mo>∑</mo><mrow><mi>r</mi><mo>=</mo><mn>1</mn></mrow><mi>R</mi></munderover><msup><mrow><mo>‖</mo><msub><mi>y</mi><mrow><mi>r</mi><mi>c</mi></mrow></msub><mo>−</mo><msub><mi>A</mi><mi>c</mi></msub><mo>−</mo><msup><mi>B</mi><mi>⊤</mi></msup><msub><mi>z</mi><mrow><mi>r</mi><mi>c</mi></mrow></msub><mo>‖</mo></mrow><mn>2</mn></msup><mo>+</mo><mi>R</mi><munder><mo>∑</mo><mi>j</mi></munder><msub><mi>λ</mi><mi>j</mi></msub><msup><mrow><mo>‖</mo><msub><mi>B</mi><mi>j</mi></msub><mo>‖</mo></mrow><mn>2</mn></msup><mo>,</mo><mspace width="1em"/><msub><mi>λ</mi><mi>Ĝ</mi></msub><mo>=</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><mo>,</mo><mspace width="0.5em"/><msub><mi>λ</mi><mrow><mi>j</mi><mo>≠</mo><mi>Ĝ</mi></mrow></msub><mo>=</mo><mi>λ</mi></mrow></math>
+<p>Scaling the penalty by R makes λ mean the same thing whatever the row count (LOSO: 337 rows; deployment: 423). After prediction, the 7 levels are sorted (<code>np.sort</code> along the level axis), a <span class="gterm" data-k="rearrange">monotone rearrangement</span> that fixes rare <span class="gterm" data-k="crossing">quantile crossing</span>.</p>
+</div>
+
+<div class="box ml">
+<p><b>Why ridge, and why leave Ĝ unpenalized.</b> Across the three SSPs, Ĝ, Ĝ², CO₂ and aerosols move almost together: they are <span class="gterm" data-k="collinear">collinear</span>. Ordinary least squares (λ = 0) then splits the effect between them arbitrarily, and the split explodes when SSP2-4.5's combination differs slightly. Measured: inner error at λ = 0 is <b>17–80× worse</b> than the best λ. Ridge is the <span class="gterm" data-k="map">MAP estimate</span> under a Gaussian prior B<sub>j</sub> ~ N(0, σ²/(Rλ)). It shrinks the extra predictors toward "no extra effect beyond warming". Shrinking Ĝ itself would weaken the warming response, which is the wrong direction under extrapolation, so Ĝ gets no penalty.</p>
+<p><b>How λ is chosen without touching the held-out scenario</b>: <span class="gterm" data-k="nested">nested CV</span>. Inside a fold with training SSPs {a, b}, fit on history + a and validate on b, then the reverse. Average the region-weighted standardized squared error over both, and pick λ on the grid {0, .003, .01, .03, .1, .3, 1, 3, 10, 30}. Then refit on all training rows. The curve is flat from 3 to 30. The chosen λ: 10 (SSP1-2.6 fold), 30 (SSP3-7.0, SSP5-8.5); <b>the submission uses λ = 30</b>, the majority LOSO choice.</p>
+</div>
+<div class="fig"><svg id="lamfig" viewBox="0 0 820 250" width="100%"></svg><div class="cap">Inner-validation error (region-weighted standardized MSE of the 336 quantile targets) vs ridge λ, for each LOSO fold. λ = 0 is off the chart (17.6 / 80.1 / 44.4). Source: <code>score_*.json → shift.inner_err</code>.</div></div>
+
+<div class="box prob">
+<p>What Q̂ is, statistically: a <span class="gterm" data-k="linq">linear conditional-quantile model</span>, E[Q<sub>ℓ</sub> | x] ≈ A + Bᵀz. It is fitted by squared error on the <i>empirical</i> monthly quantiles, not by <span class="gterm" data-k="pinball">pinball loss</span> on days. That is fine because the empirical monthly quantile is itself a noisy but unbiased-enough estimate of the true one, and averaging 337 years removes the noise. Q̂ never has to be right in absolute terms; only its <b>differences</b> between two forcing states enter the fields (next sections).</p>
+</div>
+
+<!-- ============================================================ 7 -->
+<h2 id="s7">7. Step 4 — drawing donor years</h2>
+<div class="pair">
+<div class="plain">For each future year we need real weather to start from. We pick years from the training runs that were about as warm, globally, as the target year will be. A year 0.6 K off is still fairly likely to be picked; a year 1.5 K off almost never is. For 2015 only, we also pick the training runs' own 2015 often, because all four futures start from the same 2014 ocean state, so their 2015 weather is genuinely correlated.</div>
+<div class="precise">Pool = every (scenario, year) of the training data: 1850–2014 once + each training SSP 2015–2100. LOSO: 165 + 2·86 = 337; deployment: 165 + 3·86 = 423. Probabilities p<sub>t</sub>(d) ∝ exp(−(G<sub>sm</sub>(d) − Ĝ(t))²/2h²), h = 0.6 K (a <span class="gterm" data-k="nw">Nadaraya–Watson</span> kernel in GMT). Then the <span class="gterm" data-k="anchor">anchor rule</span>: p<sub>t</sub> ← (1 − f<sub>t</sub>)p<sub>t</sub> + f<sub>t</sub>·Uniform(same calendar year of training SSPs). Then n = 243 <span class="gterm" data-k="stratified">stratified draws</span> per year, randomly permuted across realizations. Code: <code>src/climx/sampler.py</code>, <code>full_loso.arm_draws</code>; deployment draws stored in <code>outputs/roggi/full/pangolin_s0_n243/draws.json</code>.</div>
+</div>
+<div class="fig"><svg id="kerfig" viewBox="0 0 820 240" width="100%"></svg><div class="cap">The donor kernel for a target year with Ĝ = 1.8 K: relative probability of a pool year vs its smoothed GMT. h = 0.6 K means a year 0.6 K away has 61 % of the weight of an exact match, 1.2 K away 14 %, 1.8 K away 1 %.</div></div>
+
+<div class="box prob">
+<h4 style="margin-top:0">What the kernel is, probabilistically</h4>
+<p>We want samples from p(weather | warming = g). We only have samples at the warming levels that happened in training. The kernel draw is a <span class="gterm" data-k="kde">kernel conditional density estimate</span>: p̂(x | g) = Σ<sub>d</sub> w<sub>d</sub>(g) δ(x − x<sub>d</sub>). It is a mixture of the real years, weighted by closeness in G. Any expectation under it is a Nadaraya–Watson regression: Ê[I | g] = Σ w<sub>d</sub>(g) I(x<sub>d</sub>).</p>
+<p><b>The bias–variance knob is h.</b> Small h means donors very close in G (little bias from warming mismatch) but few distinct donors (high variance, since years repeat). Large h means many distinct donors but colder or warmer worlds mixed in. QDM (next section) removes most of the warming-mismatch bias, which is why h can afford 0.6 K. The draws for SSP2-4.5 have ~418 pool years with non-negligible probability per target year, and 198 distinct donors among the 243 draws (measured on <code>draws.json</code>).</p>
+<p><b>Who donates.</b> Historical years make up 25 % of donors in 2015–2040, 3.9 % in 2041–2070 and 0.7 % in 2071–2100 (history is too cold for late SSP2-4.5). In 2071–2100, 41 % of donors are SSP3-7.0 years and 34 % SSP5-8.5 years.</p>
+</div>
+
+<div class="box math">
+<h4 style="margin-top:0">The anchor share, derived (sampler.anchor_fracs)</h4>
+<p>Let a(y) be the truth's anomaly in year y, and b₁…b<sub>m</sub> the anomalies of the m same-year training runs. They are <span class="gterm" data-k="exch">exchangeable</span>, with pairwise correlation ρ and correlation ρ with the truth (shared initial state), all with variance s². Predict a by f·b̄, b̄ = the mean of the b<sub>i</sub>:</p>
+<math display="block"><mrow><mi>MSE</mi><mo>(</mo><mi>f</mi><mo>)</mo><mo>=</mo><msup><mi>s</mi><mn>2</mn></msup><mrow><mo>(</mo><mn>1</mn><mo>−</mo><mn>2</mn><mi>f</mi><mi>ρ</mi><mo>+</mo><msup><mi>f</mi><mn>2</mn></msup><mfrac><mrow><mn>1</mn><mo>+</mo><mo>(</mo><mi>m</mi><mo>−</mo><mn>1</mn><mo>)</mo><mi>ρ</mi></mrow><mi>m</mi></mfrac><mo>)</mo></mrow><mspace width="1em"/><mo>⇒</mo><mspace width="1em"/><msup><mi>f</mi><mo>*</mo></msup><mo>=</mo><mfrac><mrow><mi>m</mi><mi>ρ</mi></mrow><mrow><mn>1</mn><mo>+</mo><mo>(</mo><mi>m</mi><mo>−</mo><mn>1</mn><mo>)</mo><mi>ρ</mi></mrow></mfrac></mrow></math>
+<p>Putting a share f of the realizations on same-year donors contributes f·b̄ to the mean, so f* is the optimal share. ρ(t) is measured on the training SSPs (detrended index anomalies, pooled over indices and cells) and fitted as ρ₀ r<sup>t</sup>; years with ρ below 2 null SDs get 0.</p>
+</div>
+<div class="box ex"><p>Deployment fit: ρ(2015) = 0.204, ρ(2016) = 0.042, null SD 0.061; fitted ρ₀ = 0.204, r = 0.22. With m = 3: f*(2015) = 3·0.204/(1 + 2·0.204) = 0.612/1.408 = <b>0.434</b>, i.e. 43 % of the 2015 draws are the training SSPs' own 2015 (measured 44.0 % in <code>draws.json</code>). 2016: ρ₀r = 0.045 &lt; 2·0.061 → 0. The shared start is only detectable for one year.</p></div>
+
+<div class="box ml">
+<p><b>Stratified draws</b> (<code>sampler.draw</code>): for each target year, the n draws are positions q<sub>i</sub> = (i + U)/n on the cumulative distribution, one uniform U per year. This is <span class="gterm" data-k="systematic">systematic resampling</span>, as in particle filters. Every donor gets either ⌊n·p⌋ or ⌈n·p⌉ copies, so the empirical mixture matches p far better than iid draws. Lower Monte Carlo variance means a better score (the a − 0.4/K law). A random permutation per year then assigns the strata to realizations, so no realization is systematically "the nearest donor" across all years.</p>
+<p>Why not learn the donor probabilities? An independent design (max-entropy inverse optimal control with the metric as listwise loss) learned θ that scored the same as uniform over 48 candidates (0.1377–0.1379 vs 0.1377). The metric rewards <b>averaging many</b>, not choosing the best one.</p>
+</div>
+
+<!-- ============================================================ 8 -->
+<h2 id="s8">8. Step 5 — quantile delta mapping: turning a donor year into a target year</h2>
+<div class="pair">
+<div class="plain">Take the donor's July at one cell. Rank its 31 days from coldest to hottest. The model says that, between the donor's world and the target's world, the coldest few percent of July days warm by 0.6 K, the median by 0.9 K, and the hottest by 1.3 K. So each day is warmed according to its rank: the hottest day gets +1.3 K, the median day +0.9 K. Rain works the same way, but as a percentage. The order of the days, the heat waves and the dry spells all stay exactly as they were in the real donor year.</div>
+<div class="precise">For donor year d rendered as target year t, cell c, month m, variable v: each day's value x has rank position p = (rank + 0.5)/n in its month. The delta Δ(ℓ) = Q̂<sub>t</sub>(ℓ) − Q̂<sub>d</sub>(ℓ) is linearly interpolated between the 7 levels, flat beyond the outer ones. Temperatures: x′ = x + Δ(p) (K). Precipitation: x′ = expm1(log1p(x) + Δ(p)). Then tasmax ← max(tasmax, tas), tasmin ← min(tasmin, tas). Q̂<sub>d</sub> is the model evaluated at the <i>donor's</i> own predictors (its scenario, its year). Code: <code>src/climx/qdm.py</code> (<code>render_qdm</code>, <code>map_month</code>).</div>
+</div>
+<div class="fig"><svg id="qdmfig" viewBox="0 0 820 260" width="100%"></svg><div class="cap">Illustration with typical numbers: the 7 level deltas (dots) and the piecewise-linear interpolation with flat ends that every day in the month receives according to its rank position p.</div></div>
+
+<div class="box prob">
+<h4 style="margin-top:0">Three probability facts that make QDM work</h4>
+<ol>
+<li><b>It is a rank-preserving transport.</b> x ↦ x + Δ(F<sub>d</sub>(x)) is monotone if Δ varies slowly across levels. So it is (approximately) the 1-D <span class="gterm" data-k="ot">optimal transport</span> map from the donor's monthly distribution to the target-implied one. Ranks are unchanged, so the <span class="gterm" data-k="copula">copula</span> is the donor's: day-to-day persistence, spell lengths, co-occurrence of heat and drought, and spatial patterns across cells are all real.</li>
+<li><b>Model bias cancels.</b> If Q̂ = Q + b(cell, month, level) with a bias b that does not depend on forcing, then Q̂<sub>t</sub> − Q̂<sub>d</sub> = Q<sub>t</sub> − Q<sub>d</sub> exactly. Only the model's <i>forcing response</i> reaches the fields. The donor supplies the absolute level, and it is real. This is a <span class="gterm" data-k="cv">control variate</span> / difference estimator.</li>
+<li><b>The correction is small</b> because the kernel already put the donor near the target in G. The model is only asked to bridge a gap of ~0.5 K plus the aerosol and CO₂ differences. A linear model is very accurate over such short distances, even if it would fail across 3 K.</li>
+</ol>
+</div>
+<div class="box ex"><p>Why the absolute level stays real: the expected value of a mapped quantile is E[Q<sub>d</sub>] + Q̂<sub>t</sub> − Q̂<sub>d</sub>. Averaged over donors near G<sub>t</sub>, that is "the truth's average at this warming level" plus a small model-based adjustment. We tested the alternative of trusting the model's absolute level and correcting it with kernel-averaged training residuals (2026-11-27). It did not reduce the target error at any h from 0.3 to 2 K: the residuals average out to ≈ 0. And the weather generator, which maps its own expectation <i>onto</i> Q̂, inherits Q̂'s regional errors (e.g. Arctic Russia frost days: target trend −12.1 d vs truth −5.6 d).</p></div>
+<div class="box warn"><p>QDM moves amounts, never occurrence of rain for days that were 0 mm: log1p(0) + Δ stays at expm1(Δ) ≥ 0, which is tiny when Δ is tiny. So wet-day frequency is essentially the donor's. A variant with explicit wet-day adjustment (<code>--render wet</code>) exists but is not in the submission.</p></div>
+
+<!-- ============================================================ 9 -->
+<h2 id="s9">9. Step 6 — indices per realization, then the mean</h2>
+<p>The 15 indices (re-implemented in <code>src/climx/indices.py</code>, checked against the official <code>indices_xclim.py</code>): FD (frost days, tasmin &lt; 0 °C), SU (summer days, tasmax &gt; 25 °C), ID (icing days, tasmax &lt; 0 °C), TR (tropical nights, tasmin &gt; 20 °C), GSL (growing-season length), TXx / TNn (annual max tasmax / min tasmin, <b>in K</b>), WSDI / CSDI (warm / cold spell duration, ≥ 6-day runs beyond the day-of-year 90th / 10th percentile), Rx5day (max 5-day rain), CDD / CWD (longest run &lt; 1 / ≥ 1 mm), R95p (annual rain on days above the 95th percentile), SDII (mean rain per wet day), R10mm (days ≥ 10 mm).</p>
+<div class="box prob">
+<p><b>Why indices are computed per realization, and only then averaged:</b> the indices are nonlinear functionals of the daily fields (maxima, counts above thresholds, run lengths). By <span class="gterm" data-k="jensen">Jensen's inequality</span>, E[I(X)] ≠ I(E[X]). Averaging 243 fields first would average heat waves of different weeks into a lukewarm summer; TXx of the mean field would be far below the mean of the TXx. The estimand is E[I(X) | forcing], and the unbiased Monte Carlo estimate of it is (1/n) Σ<sub>r</sub> I(X<sub>r</sub>).</p>
+<p><b>Percentile thresholds</b> (WSDI, CSDI, R95p) use the 1961–1990 base period with a 5-day window around each day of year, computed from the historical data (inputs we hold, the same for every scenario). R95p's threshold is the 95th percentile of <i>all</i> days, dry included. In deserts it is below 1 mm, so drizzle counts. The weather generator lost a lot there; the donor approach keeps the real drizzle.</p>
+</div>
+
+<!-- ============================================================ 10 -->
+<h2 id="s10">10. Step 7 — the 364-day calendar (+0.048 on the LB)</h2>
+<div class="pair">
+<div class="plain">In the competition data, the year 2100 has 364 days (31 December is missing), and so does 2014. Our first submissions padded 2100 to 365 days. In the tropics, "summer days" is 365 every year, but in the truth 2100 shows 364. That one-day dip is the <i>only</i> variation such a cell has. If we predict 365 for 2100, we miss it completely, and the cell's score collapses. Generating 2100 with 364 days fixed it.</div>
+<div class="precise">In a cell where SU = 365 for 2015–2099 and 364 in 2100, Var(t) = (85/86²)·1 ≈ 0.0115. Predicting 365 for 2100 gives MSE = 1/86 ≈ 0.0116, so NSE ≈ −0.012. Predicting 364 gives NSE = 1, nNSE = 1. Saturated cells exist for FD/SU/ID/TR/GSL across the tropics and poles. Counterfactual: +0.049 per fold (GSL +0.55, TR +0.10, FD/SU/ID +0.03). The fix is field-level (<code>--cal364</code>: drop doy 365 of 2100 before the indices), so it is allowed. LB 0.04982 → <b>0.09812</b>.</div>
+</div>
+<div class="box warn"><p>This is the scoring metric's blind spot made concrete: NSE normalizes by the truth's variance. A cell with almost no variance becomes all-or-nothing on a single artifact. GSL scores 0.54 on SSP1-2.6 (the fold's other indices are ≈ 0) almost entirely through such cells. It is also why SSP1-2.6's overall 0.038 is not "almost nothing": most of it is calendar-exact saturated cells.</p></div>
+
+<!-- ============================================================ 11 -->
+<h2 id="s11">11. Validation, scores and the leaderboard</h2>
+<p><b>Protocol</b>: <span class="gterm" data-k="loso">leave-one-scenario-out</span> over SSP1-2.6, 3-7.0 and 5-8.5. History is always in training; everything (Ĝ, λ, Q̂, the pool, the anchor) is rebuilt per fold from the training scenarios only. Scored on the stride-4 longitude subsample (land cells) with the official metric math, plus a frozen <span class="gterm" data-k="hard">hard cohort</span>.</p>
+<table><tr><th>fold (held out)</th><th>score</th><th>hard</th><th>typical</th><th>λ chosen</th><th>what the fold tests</th></tr>
+<tr><td>SSP1-2.6</td><td class="n">0.0379</td><td class="n">0.0308</td><td class="n">0.0509</td><td class="n">10</td><td>low signal, deployment-like (inside the range)</td></tr>
+<tr><td>SSP3-7.0</td><td class="n">0.1775</td><td class="n">0.0607</td><td class="n">0.1906</td><td class="n">30</td><td>high aerosols, interpolation in G</td></tr>
+<tr><td>SSP5-8.5</td><td class="n">0.2183</td><td class="n">0.0829</td><td class="n">0.2307</td><td class="n">30</td><td>extrapolation beyond the training G</td></tr></table>
+<div class="fig"><svg id="idxfig" viewBox="0 0 820 300" width="100%"></svg><div class="cap">Per-index region-mean nNSE by fold. Temperature indices carry the score on the warm folds; precipitation indices are ≈ 0 everywhere (their forced signal is small against their weather noise); GSL is high on every fold through saturated cells.</div></div>
+
+<div class="box ml">
+<h4 style="margin-top:0">Proxy vs real metric</h4>
+<p>LB ≈ mean(SSP1-2.6, SSP3-7.0) − 0.010 (an empirical offset, tracked at every submission): (0.0379 + 0.1775)/2 − 0.010 = 0.0977, observed <b>0.0981</b>. SSP2-4.5 sits between SSP1-2.6 and SSP3-7.0 in forcing, so the mean of those two folds is its natural proxy. SSP5-8.5 is excluded as extrapolation. At the 0.001 scale the LB/LOSO ratio has swung from 0.1× to 2×, so LB deltas below ~0.002 are noise. The three-box-GMT arm was +0.001 on LOSO and −0.002 on the LB (0.09609).</p>
+</div>
+<table><tr><th>submission</th><th>what changed</th><th>LB</th></tr>
+<tr><td>pangolin (aside/roggi)</td><td>kernel donors + pattern-scaled monthly-mean delta</td><td class="n">0.04631</td></tr>
+<tr><td>pangolin_qdm_region_resid</td><td>QDM with a transformer quantile model</td><td class="n">0.04970</td></tr>
+<tr><td>pangolin_qdm_shift (λ = 30)</td><td>the transformer → per-cell ridge (this model, 365-day 2100)</td><td class="n">0.04982</td></tr>
+<tr><td><b>…_cal364</b></td><td>2100 on 364 days</td><td class="n"><b>0.09812</b></td></tr>
+<tr><td>…_gmt3box2-20-1000_cal364</td><td>three-box GMT emulator</td><td class="n">0.09609</td></tr></table>
+
+<!-- ============================================================ 12 -->
+<h2 id="s12">12. Why it is legal (rules check)</h2>
+<table><tr><th>rule</th><th>how this solution complies</th></tr>
+<tr><td>Output daily fields; no index prediction</td><td>Fields are rendered; the indices come from index code applied to them. Q̂ models <i>field quantiles</i>, not indices.</td></tr>
+<tr><td>No post-processing of index maps</td><td>Every correction (QDM, calendar) happens on daily fields.</td></tr>
+<tr><td>Unweighted mean over realizations of one emulator</td><td>243 draws of one stochastic generator (forcing-dependent donor probabilities + deterministic adjustment = one emulator, ruling 757634); plain mean.</td></tr>
+<tr><td>No external data / pretrained models</td><td>Only ClimX data; GHG forcing formula coefficients are standard physics constants, all regression parameters fitted on ClimX.</td></tr>
+<tr><td>No LB tuning</td><td>λ, h, n and the anchor are chosen by LOSO / inner CV; the LB was used only to compare a handful of variants.</td></tr>
+<tr><td>Kelvin, row order</td><td>TXx/TNn in K (≈247–318); row_id = (year − 2015)·55296 + i<sub>lat</sub>·288 + j<sub>lon</sub>. Ocean cells (never scored) copied from pangolin's bands.</td></tr></table>
+
+<!-- ============================================================ 13 -->
+<h2 id="s13">13. Where it loses, and what that means</h2>
+<ul>
+<li><b>Precipitation indices are ≈ 0 or negative on SSP1-2.6</b> (−0.011 to −0.015). The forced rain signal is tiny against rain's weather noise, and the per-cell nNSE of a near-zero-signal index sits at or just below 0 for any honest emulator. Small negatives come from residual biases and from finite donor diversity.</li>
+<li><b>CSDI is negative on all folds.</b> Cold-spell counts have almost no forced trend in most cells and very heavy-tailed year-to-year noise. The ceiling is ≈ 0, so small misfits show as negatives.</li>
+<li><b>Hard cohort 0.03–0.08 vs typical 0.05–0.23.</b> The hard cells are where the signal fraction is low; most of the gap is the noise ceiling, not model error.</li>
+<li><b>What a better model must beat</b>: real weather years near the right G, with a forcing-difference correction. Every alternative we built (weather generator v1–v16, distributional regression, optimal transport pooling, learned donor policies, importance weighting) has so far tied or trailed it on SSP1-2.6. The best generator, v15, is at 0.0339 vs 0.0379. Its last known gap was desert drizzle, now in test as v16.</li>
+</ul>
+<div class="box prob"><p>The deepest reason this design is hard to beat: the metric needs E[I | forcing] per cell. A real year at the right warming level is an unbiased sample of the joint weather distribution: every nonlinear dependence the indices exploit (spells, tails, drizzle, seasonality) is right by construction. The only modelled part is a small, smooth correction that a linear model does well. Any generator has to <i>reproduce</i> all those dependencies from parameters, and every one it misses is a bias that 243 realizations cannot average away.</p></div>
+
+<!-- ============================================================ glossary -->
+<h2 id="glossary">Glossary</h2>
+<div id="gloss"></div>
+<p class="ghint">Sources: repository code paths named above; experiments/tformer/JOURNAL.md (2026-11-24 … 11-27); Kaggle forum rulings 748292, 750174, 757634, 757704. Built 2026-11-27.</p>
+</main>
+<div id="gpop" role="dialog" aria-live="polite"></div>
+<script>
+const G = {
+ emulator:{c:"Problem",t:"Emulator",p:"A cheap stand-in that imitates an expensive climate model's output for new inputs.",x:"A mapping from forcing to (a distribution over) daily fields. Here a stochastic sampler; the submission is the Monte Carlo mean of its index outputs. Ruling 757634: forcing-dependent resampling of training years plus deterministic adjustment counts as one emulator."},
+ internal:{c:"Problem",t:"Internal variability",p:"The weather 'noise' a climate model produces on its own, even with fixed inputs: which summer is hottest is luck.",x:"The component of a model state not determined by the forcing; chaotic sensitivity to initial conditions makes it effectively random beyond weeks. In index terms ε = I − E[I | forcing]. Irreducible for any emulator.",pr:"It sets the noise ceiling: best NSE = Var(forced) / (Var(forced) + Var(ε))."},
+ condexp:{c:"Probability",t:"Conditional expectation",p:"The average outcome you'd get if you could rerun the world many times with the same inputs.",x:"E[Y | X] = ∫ y p(y | X) dy. It minimizes E[(Y − f(X))²] over all functions f, which is why it is the target under squared-error metrics like NSE.",ml:"Every regressor trained with MSE is estimating E[Y | X]."},
+ mc:{c:"Probability",t:"Monte Carlo estimator",p:"Estimating an average by simulating many random cases and averaging them.",x:"(1/n) Σ g(X_r), X_r ~ p. Unbiased for E[g(X)], variance Var(g)/n. Here g = index code, X_r = rendered realization, n = 243.",ml:"Same as averaging predictions over an ensemble of samples from a generative model."},
+ groups:{c:"Validation",t:"Grouped split",p:"Keep everything that belongs together on the same side of the train/test split.",x:"Rows sharing a latent factor (here a scenario's single weather realization and forcing path) are not independent; random row splits leak that factor and overstate the score. Split by group: here, scenario."},
+ loso:{c:"Validation",t:"LOSO (leave-one-scenario-out)",p:"Train on all but one future scenario, test on the one left out; repeat for each.",x:"3-fold grouped CV over SSP1-2.6/3-7.0/5-8.5, historical always in training. Every fitted piece (GMT emulator, λ, ridge, donor pool, anchor) is rebuilt inside the fold from training scenarios only.",ml:"The honest generalization estimate for a new scenario; SSP5-8.5 held out is extrapolation, so its fold measures a harder task than deployment."},
+ nested:{c:"Validation",t:"Nested cross-validation",p:"Pick the model settings using only the training part, with its own mini train/test split, so the real test stays untouched.",x:"Inner loop: within a fold's two training SSPs, fit on hist + one, validate on the other, both ways; choose λ by mean inner error; refit on all training rows. The outer held-out scenario never informs λ."},
+ hard:{c:"Validation",t:"Hard cohort",p:"A fixed list of the cells that were hardest for a reference run, re-scored every time so improvements on difficult places are visible.",x:"Worst-decile land cells (by per-cell mean nNSE) of one reference run, frozen in a file; reported as hard / typical (cos-lat weighted means, no region equalization)."},
+ rnnse:{c:"Metric",t:"rnNSE",p:"The competition score: how well each place's yearly extremes match, averaged fairly across world regions and indices.",x:"Per index: per-cell nNSE → cos(lat)-weighted mean within each AR6 region → unweighted mean over regions; then mean over the 15 indices. Cells with truth variance ≤ 1e-6 are skipped."},
+ nse:{c:"Metric",t:"NSE (Nash–Sutcliffe efficiency)",p:"1 minus (your error ÷ how much the truth varies). 1 = perfect, 0 = as good as predicting the truth's long-run average.",x:"NSE = 1 − Σ(t − p)² / Σ(t − t̄)². Equals R² measured against the truth's own mean. Blind to anything that does not change the squared error; dominated by low-variance cells because of the division.",ml:"It is the R² score; nNSE = NSE/(2 − NSE) is a bounded monotone transform in (−1, 1]."},
+ ar6:{c:"Metric",t:"AR6 region",p:"One of the IPCC's standard world regions (e.g. Western Central Europe, Sahara, East Antarctica).",x:"The IPCC AR6 land reference regions; the official mask (RLE in rnNSE.py) assigns each grid cell. Each region weighs equally in the score regardless of size, so small regions (CAR, ARP, EAN…) are as influential as large ones."},
+ etccdi:{c:"Problem",t:"ETCCDI indices",p:"Standard yearly climate-extreme measures like frost days, hottest day, heaviest 5-day rain.",x:"Expert Team on Climate Change Detection and Indices definitions, implemented by xclim in the official code: FD, SU, ID, TR, GSL, TXx, TNn, WSDI, CSDI, Rx5day, CDD, CWD, R95p, SDII, R10mm. Percentile indices use 1961–1990 day-of-year thresholds with a 5-day window."},
+ twobox:{c:"Physics",t:"Two-box energy-balance model",p:"The planet as two heat buckets: a quick one (upper ocean) and a slow one (deep ocean), each catching up with the forcing at its own speed.",x:"C_i dT_i/dt = F − λ_i T_i − coupling; the forced response is a sum of exponentially-lagged forcings. Here represented by EMA filters with τ = 2 y and 1000 y and a linear fit of their amplitudes."},
+ myhre:{c:"Physics",t:"Simplified GHG forcing",p:"A standard formula turning gas concentrations into the extra heating they cause (W/m²).",x:"ΔF ≈ 5.35 ln(C/C₀) for CO₂, plus square-root terms for CH₄ and N₂O (Myhre et al. 1998 form, overlap terms omitted). Physics constants, not fitted data."},
+ ema:{c:"Math",t:"Exponential moving average / filter",p:"A running average that forgets old values gradually; τ sets how many years it 'remembers'.",x:"a_y = a_{y−1} + (x_y − a_{y−1})/τ. Discrete solution of a first-order linear ODE; step response 1 − (1 − 1/τ)^y. For τ ≫ record length it approximates the cumulative sum / τ."},
+ sensitivity:{c:"Physics",t:"Feedback / sensitivity",p:"How much warming you get per unit of extra heating, once the system has adjusted.",x:"λ in C dT/dt = F − λT; equilibrium warming F/λ. Regression amplitudes on the filtered forcings play the role of 1/λ_i per box."},
+ featureeng:{c:"ML",t:"Physics-informed features",p:"Inputs designed from known physics so a simple model can fit well and extrapolate.",x:"A fixed nonlinear feature map φ(forcing) (filters, log CO₂) followed by a linear model: low variance, a strong inductive bias, and extrapolation that follows the physics rather than the training range."},
+ quantile:{c:"Probability",t:"Quantile",p:"The value below which a given share of days fall: the 90% quantile of July tasmax is exceeded by only 10% of July days.",x:"Q(ℓ) = F⁻¹(ℓ) = inf{x : F(x) ≥ ℓ}. Empirical version from ~30 days per month. A set of quantiles describes location, spread and tails; the full quantile function determines the distribution."},
+ ridge:{c:"ML",t:"Ridge regression",p:"Straight-line regression with a penalty that keeps coefficients small, so correlated inputs can't produce wild, cancelling effects.",x:"argmin ‖Y − XB‖² + λ‖B‖²; closed form (XᵀX + λI)⁻¹XᵀY. Here per cell, 13 standardized predictors, 336 outputs, penalty λ·R on all but Ĝ (1e-6).",ml:"Equivalent to MAP under a Gaussian prior on B; trades a little bias for a large variance reduction under collinearity."},
+ collinear:{c:"ML",t:"Collinearity",p:"Inputs that rise and fall together, so the data cannot tell which one causes the effect.",x:"Near-singular XᵀX; OLS coefficients have huge variance and depend on tiny data details. Across three SSPs, Ĝ, Ĝ², lnCO₂ and aerosol trends are highly correlated. Measured: λ = 0 inner error 17–80× the best λ."},
+ map:{c:"Probability",t:"MAP estimate",p:"The single most probable parameter value given the data and your prior belief.",x:"argmax_θ p(D|θ)p(θ). With Gaussian noise and a Gaussian prior θ ~ N(0, τ²I) it is ridge with λ = σ²/τ²."},
+ rearrange:{c:"Probability",t:"Monotone rearrangement",p:"If predicted quantiles come out in the wrong order, sort them.",x:"Replacing an estimated quantile curve by its sorted version never increases the error to the true (monotone) curve in Lp (Chernozhukov, Fernández-Val & Galichon 2010)."},
+ crossing:{c:"Probability",t:"Quantile crossing",p:"A model predicting the 90% value below the 75% value, which is impossible.",x:"Separately fitted quantile regressions need not be monotone in ℓ. Fixed here by sorting the 7 predicted levels."},
+ linq:{c:"ML",t:"Linear conditional-quantile model",p:"Each quantile is modelled as a weighted sum of the inputs.",x:"Q_ℓ(x) ≈ A_ℓ + B_ℓᵀz. Usually fitted with pinball loss on raw data; here fitted with squared error on empirical monthly quantiles (a two-stage estimator)."},
+ pinball:{c:"ML",t:"Pinball (quantile) loss",p:"The loss whose minimizer is a quantile rather than a mean.",x:"ρ_ℓ(u) = u(ℓ − 1[u < 0]). Minimizing E[ρ_ℓ(Y − q)] over q gives q = Q_Y(ℓ)."},
+ donor:{c:"Method",t:"Donor year",p:"A real year from the training simulations whose weather is reused as the template for a target year.",x:"An element (scenario, year) of the pool; its full daily fields for all variables and cells are copied and then quantile-delta-mapped to the target forcing."},
+ pool:{c:"Method",t:"Pool",p:"All real years we may borrow weather from.",x:"Historical 1850–2014 (once) + each training SSP's 2015–2100. 337 years in a LOSO fold, 423 for the submission."},
+ kernel:{c:"Probability",t:"Gaussian kernel",p:"A weighting that gives most weight to near matches and fades smoothly with distance.",x:"K_h(Δ) = exp(−Δ²/2h²). Here Δ = G_sm(donor) − Ĝ(target), h = 0.6 K. Weight 0.61 at 1h, 0.14 at 2h, 0.011 at 3h."},
+ nw:{c:"Probability",t:"Nadaraya–Watson",p:"Predict at a point by a weighted average of nearby examples.",x:"m̂(g) = Σ K_h(g − g_i) y_i / Σ K_h(g − g_i). Bias O(h²), variance O(1/(n h)). The donor-weighted mean index is exactly this with y_i = index of donor i."},
+ kde:{c:"Probability",t:"Kernel conditional density estimate",p:"Estimate 'what weather looks like at warming g' by mixing real years with weights by closeness in g.",x:"p̂(x | g) = Σ_d w_d(g) δ(x − x_d), w_d ∝ K_h(g − g_d). Sampling a donor = sampling from this mixture."},
+ anchor:{c:"Method",t:"Shared-start anchor",p:"All scenarios start from the same 2014 state, so 2015's weather is genuinely similar across them. We therefore reuse the training runs' own 2015 often.",x:"p_t ← (1 − f_t)p_t + f_t·Uniform{same calendar year of training SSPs}; f_t = mρ_t/(1 + (m − 1)ρ_t), ρ_t fitted as ρ₀r^t on cross-scenario index-anomaly correlation, zero below 2 null SD. Deployment: f(2015) = 0.434, 0 afterwards."},
+ exch:{c:"Probability",t:"Exchangeable",p:"Interchangeable: relabelling them changes nothing statistically.",x:"A sequence whose joint law is invariant under permutations; here the m same-year training runs are assumed to have equal variances and equal pairwise correlations."},
+ stratified:{c:"Probability",t:"Stratified draws",p:"Spread the random picks evenly over the probability mass instead of picking independently, so the sample matches the distribution closely.",x:"Per target year, draw positions (i + U)/n, i = 0…n−1, on the CDF of p; each donor gets ⌊np⌋ or ⌈np⌉ copies. Variance below iid multinomial sampling."},
+ systematic:{c:"Probability",t:"Systematic resampling",p:"One random offset, then evenly spaced picks, as in particle filters.",x:"Same as the stratified scheme with a single shared U; minimal-variance among common resampling schemes in practice."},
+ analog:{c:"Method",t:"Analogue resampling",p:"Forecast by finding similar past situations and reusing what happened then.",x:"Nonparametric conditional sampling from the empirical distribution of training states near the query (here in GMT). Preserves all joint structure of the real data; its bias comes from the mismatch between analogue and query, here corrected by QDM.",ml:"A k-NN / kernel generative model; QDM is a residual correction on top of it."},
+ qdm:{c:"Method",t:"Quantile delta mapping (QDM)",p:"Move each day by the predicted change of 'its' part of the distribution (cold tail, median, hot tail), keeping the day order.",x:"x′ = x + [Q̂_t(p) − Q̂_d(p)] (additive, temperatures) or exp-space for pr, p = within-month rank position, deltas interpolated between levels, flat beyond. Cannon et al. 2015 form, here with a forcing-conditioned model for both quantile sets.",pr:"A rank-preserving transport map; keeps the donor's copula and shifts its marginals."},
+ transport:{c:"Probability",t:"Distribution mapping",p:"Turning samples of one distribution into samples of another.",x:"A map T with T#P = Q. In 1-D the monotone map T = F_Q⁻¹ ∘ F_P is the unique optimal transport map for convex costs."},
+ ot:{c:"Probability",t:"Optimal transport",p:"The cheapest way to move one pile of probability onto another.",x:"min_T E‖X − T(X)‖² s.t. T(X) ~ Q. In one dimension the solution is the quantile-to-quantile map, i.e. sorted matching."},
+ copula:{c:"Probability",t:"Copula",p:"The part of a joint distribution that says how variables move together, separate from each one's own distribution.",x:"By Sklar's theorem F(x₁…x_k) = C(F₁(x₁)…F_k(x_k)). Rank-preserving per-margin maps leave C unchanged; QDM therefore keeps the donor's dependence across days, cells and variables."},
+ cv:{c:"Probability",t:"Control variate / difference estimator",p:"Use a model only through a difference, so its constant errors cancel.",x:"Estimate θ_t as y_d + (m(t) − m(d)): error = (y_d − θ_d) + (b(t) − b(d)) with model bias b; if b is constant in forcing, it cancels exactly."},
+ jensen:{c:"Probability",t:"Jensen's inequality",p:"The average of a curved function isn't the function of the average. The max of averages is smaller than the average of maxima.",x:"For convex φ: φ(E X) ≤ E φ(X). Indices are nonlinear (max, counts, run lengths), so I(mean field) ≠ mean of I. Hence indices per realization, then the mean."},
+ calendar:{c:"Problem",t:"364-day calendar",p:"In this dataset 2100 (and 2014) lack 31 December.",x:"calendar.json lists 364 days for 2014 and 2100; SSP2-4.5 inputs have 31 389 days = 86·365 − 1. Rendering 2100 with 365 days made every saturated count index miss its only variance."}
+};
+const CATS=["Problem","Metric","Validation","Method","Physics","Probability","ML","Math"];
+const pop=document.getElementById('gpop');let openBtn=null;
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+function body(k){const e=G[k];let h=`<p><span class="lab">Plain</span>${esc(e.p)}</p><p><span class="lab">Precise</span>${esc(e.x)}</p>`;if(e.ml)h+=`<p><span class="lab">ML</span>${esc(e.ml)}</p>`;if(e.pr)h+=`<p><span class="lab">Probability</span>${esc(e.pr)}</p>`;return h}
+document.querySelectorAll('span.gterm[data-k]').forEach(s=>{const b=document.createElement('button');b.className='gterm';b.dataset.k=s.dataset.k;b.innerHTML=s.innerHTML;b.setAttribute('aria-expanded','false');s.replaceWith(b)});
+function show(b){const k=b.dataset.k;if(!G[k])return;pop.innerHTML=`<h5>${esc(G[k].t)}</h5>${body(k)}<div class="gl"><a href="#g-${k}">in the glossary →</a></div>`;pop.style.display='block';const r=b.getBoundingClientRect();let x=window.scrollX+r.left,y=window.scrollY+r.bottom+6;const w=pop.offsetWidth;if(x+w>window.scrollX+document.documentElement.clientWidth-12)x=window.scrollX+document.documentElement.clientWidth-w-12;pop.style.left=Math.max(8,x)+'px';pop.style.top=y+'px';if(openBtn)openBtn.setAttribute('aria-expanded','false');openBtn=b;b.setAttribute('aria-expanded','true')}
+function hide(){pop.style.display='none';if(openBtn)openBtn.setAttribute('aria-expanded','false');openBtn=null}
+document.addEventListener('click',e=>{const b=e.target.closest('button.gterm');if(b){e.preventDefault();openBtn===b?hide():show(b);return}if(!pop.contains(e.target))hide()});
+let ht;document.addEventListener('mouseover',e=>{const b=e.target.closest('button.gterm');if(b){clearTimeout(ht);ht=setTimeout(()=>show(b),250)}});
+document.addEventListener('mouseout',e=>{if(e.target.closest('button.gterm'))clearTimeout(ht)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
+const gl=document.getElementById('gloss');CATS.forEach(c=>{const ks=Object.keys(G).filter(k=>G[k].c===c).sort((a,b)=>G[a].t.localeCompare(G[b].t));if(!ks.length)return;gl.insertAdjacentHTML('beforeend',`<div class="gcat">${c}</div>`);ks.forEach(k=>gl.insertAdjacentHTML('beforeend',`<div class="gentry" id="g-${k}"><h4>${esc(G[k].t)}</h4>${body(k).replace(/<p>/g,'<p>')}</div>`))});
+// ---------- charts (inline SVG, no libraries)
+const NS='http://www.w3.org/2000/svg';
+function el(svg,tag,a,txt){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(txt!==undefined)e.textContent=txt;svg.appendChild(e);return e}
+const css=getComputedStyle(document.documentElement);const C={ink:css.getPropertyValue('--ink').trim(),mut:css.getPropertyValue('--muted').trim(),rule:css.getPropertyValue('--rule').trim(),cold:css.getPropertyValue('--cold').trim(),hot:css.getPropertyValue('--hot').trim(),good:css.getPropertyValue('--good').trim(),warn:css.getPropertyValue('--warn').trim()};
+function axes(s,x0,y0,x1,y1){el(s,'line',{x1:x0,y1:y1,x2:x1,y2:y1,stroke:C.mut});el(s,'line',{x1:x0,y1:y0,x2:x0,y2:y1,stroke:C.mut})}
+// lambda curve
+(function(){const s=document.getElementById('lamfig');const lams=[0.003,0.01,0.03,0.1,0.3,1,3,10,30];
+const D={"SSP1-2.6":[0.8836,0.7341,0.6696,0.6330,0.6138,0.6038,0.5995,0.5984,0.5989],"SSP3-7.0":[3.8717,1.6502,0.9057,0.7065,0.6676,0.6578,0.6550,0.6539,0.6538],"SSP5-8.5":[2.0403,1.1169,0.8115,0.7348,0.7190,0.7106,0.7043,0.7009,0.7006]};
+const cols=[C.good,C.warn,C.hot];const x0=60,x1=640,y0=20,y1=210,lo=0.55,hi=1.2;const X=l=>x0+(Math.log10(l)+2.6)/(1.5+2.6)*(x1-x0);const Y=v=>y1-(Math.min(v,hi)-lo)/(hi-lo)*(y1-y0);
+axes(s,x0,y0,x1,y1);lams.forEach(l=>el(s,'text',{x:X(l),y:y1+16,'text-anchor':'middle','font-size':11,fill:C.mut},l));[0.6,0.8,1.0,1.2].forEach(v=>{el(s,'text',{x:x0-6,y:Y(v)+4,'text-anchor':'end','font-size':11,fill:C.mut},v.toFixed(1));el(s,'line',{x1:x0,x2:x1,y1:Y(v),y2:Y(v),stroke:C.rule,'stroke-dasharray':'2 3'})});
+el(s,'text',{x:(x0+x1)/2,y:y1+34,'text-anchor':'middle','font-size':12,fill:C.mut},'ridge λ (log scale)');
+Object.keys(D).forEach((k,i)=>{const pts=D[k].map((v,j)=>`${X(lams[j])},${Y(v)}`).join(' ');el(s,'polyline',{points:pts,fill:'none',stroke:cols[i],'stroke-width':2.2});const j=D[k].indexOf(Math.min(...D[k]));el(s,'circle',{cx:X(lams[j]),cy:Y(D[k][j]),r:4.5,fill:cols[i]});el(s,'text',{x:660,y:60+i*24,'font-size':13,fill:cols[i]},`${k}: min at λ=${lams[j]}`)});
+el(s,'text',{x:660,y:150,'font-size':12,fill:C.mut},'values > 1.2 clipped');el(s,'text',{x:660,y:168,'font-size':12,fill:C.mut},'submission: λ = 30')})();
+// kernel
+(function(){const s=document.getElementById('kerfig');const x0=50,x1=780,y0=20,y1=190,g0=-0.5,g1=4.5,gt=1.8,h=0.6;const X=g=>x0+(g-g0)/(g1-g0)*(x1-x0),Y=v=>y1-v*(y1-y0);axes(s,x0,y0,x1,y1);
+let pts=[];for(let g=g0;g<=g1;g+=0.02)pts.push(`${X(g)},${Y(Math.exp(-0.5*((g-gt)/h)**2))}`);el(s,'polyline',{points:pts.join(' '),fill:'none',stroke:C.cold,'stroke-width':2.5});
+for(let g=0;g<=4;g++)el(s,'text',{x:X(g),y:y1+16,'text-anchor':'middle','font-size':11,fill:C.mut},g+' K');el(s,'text',{x:(x0+x1)/2,y:y1+36,'text-anchor':'middle','font-size':12,fill:C.mut},'donor year smoothed GMT anomaly G_sm');
+[1,2,3].forEach(k=>{[gt-k*h,gt+k*h].forEach(g=>{const v=Math.exp(-0.5*k*k);el(s,'line',{x1:X(g),x2:X(g),y1:y1,y2:Y(v),stroke:C.rule,'stroke-dasharray':'3 3'});el(s,'text',{x:X(g),y:Y(v)-5,'text-anchor':'middle','font-size':11,fill:C.mut},v.toFixed(2))})});
+el(s,'text',{x:X(gt),y:y0+2,'text-anchor':'middle','font-size':12,fill:C.ink},'target Ĝ = 1.8 K');el(s,'text',{x:x0+4,y:y0+8,'font-size':11,fill:C.mut},'relative weight')})();
+// qdm
+(function(){const s=document.getElementById('qdmfig');const lev=[0.02,0.10,0.25,0.50,0.75,0.90,0.98],d=[0.55,0.62,0.75,0.90,1.05,1.20,1.32];const x0=60,x1=780,y0=20,y1=200,lo=0.4,hi=1.45;const X=p=>x0+p*(x1-x0),Y=v=>y1-(v-lo)/(hi-lo)*(y1-y0);axes(s,x0,y0,x1,y1);
+const pts=[[0,d[0]]].concat(lev.map((l,i)=>[l,d[i]])).concat([[1,d[6]]]);el(s,'polyline',{points:pts.map(p=>`${X(p[0])},${Y(p[1])}`).join(' '),fill:'none',stroke:C.cold,'stroke-width':2.4});
+lev.forEach((l,i)=>{el(s,'circle',{cx:X(l),cy:Y(d[i]),r:5,fill:C.hot});el(s,'text',{x:X(l),y:y1+16,'text-anchor':'middle','font-size':11,fill:C.mut},l)});
+for(let r=0;r<31;r++){const p=(r+0.5)/31;let v;if(p<=lev[0])v=d[0];else if(p>=lev[6])v=d[6];else{let i=0;while(lev[i+1]<p)i++;const w=(p-lev[i])/(lev[i+1]-lev[i]);v=d[i]*(1-w)+d[i+1]*w}el(s,'line',{x1:X(p),x2:X(p),y1:y1,y2:Y(v),stroke:C.good,'stroke-opacity':.45,'stroke-width':2})}
+[0.6,0.8,1.0,1.2,1.4].forEach(v=>el(s,'text',{x:x0-6,y:Y(v)+4,'text-anchor':'end','font-size':11,fill:C.mut},'+'+v.toFixed(1)));
+el(s,'text',{x:(x0+x1)/2,y:y1+36,'text-anchor':'middle','font-size':12,fill:C.mut},'rank position p of a day within its month (31 green bars = the 31 July days)');el(s,'text',{x:x0+6,y:y0+6,'font-size':11,fill:C.mut},'shift Δ(p) in K');
+el(s,'text',{x:X(0.6),y:Y(0.62),'font-size':12,fill:C.hot},'● Q̂_target(ℓ) − Q̂_donor(ℓ) at the 7 levels')})();
+// per-index bars
+(function(){const s=document.getElementById('idxfig');const I=["FD","SU","ID","TR","GSL","TXx","TNn","WSDI","CSDI","Rx5day","CDD","CWD","R95p","SDII","R10mm"];
+const D={"SSP1-2.6":[0.011,0.018,0.027,0.066,0.544,0.005,-0.018,0.008,-0.018,-0.011,-0.013,-0.012,-0.012,-0.012,-0.015],"SSP3-7.0":[0.207,0.311,0.2,0.384,0.592,0.318,0.204,0.461,-0.007,-0.006,-0.007,-0.006,0.009,0.003,-0.001],"SSP5-8.5":[0.243,0.399,0.257,0.472,0.602,0.422,0.293,0.572,-0.004,-0.004,-0.007,-0.006,0.017,0.011,0.006]};
+const cols=[C.good,C.warn,C.hot];const x0=50,x1=800,y0=20,y1=240,lo=-0.05,hi=0.65;const Y=v=>y1-(v-lo)/(hi-lo)*(y1-y0);const bw=(x1-x0)/I.length;
+[0,0.2,0.4,0.6].forEach(v=>{el(s,'line',{x1:x0,x2:x1,y1:Y(v),y2:Y(v),stroke:v===0?C.mut:C.rule,'stroke-dasharray':v===0?'':'2 3'});el(s,'text',{x:x0-6,y:Y(v)+4,'text-anchor':'end','font-size':11,fill:C.mut},v.toFixed(1))});
+I.forEach((k,i)=>{Object.keys(D).forEach((f,j)=>{const v=D[f][i];const x=x0+i*bw+4+j*(bw-8)/3;el(s,'rect',{x:x,y:Math.min(Y(v),Y(0)),width:(bw-8)/3-1,height:Math.abs(Y(v)-Y(0)),fill:cols[j]})});el(s,'text',{x:x0+i*bw+bw/2,y:y1+16,'text-anchor':'middle','font-size':11,fill:C.ink},k)});
+Object.keys(D).forEach((f,j)=>{el(s,'rect',{x:x0+10+j*120,y:y1+34,width:12,height:12,fill:cols[j]});el(s,'text',{x:x0+27+j*120,y:y1+45,'font-size':12,fill:C.ink},f)})})();
+</script>
+</body>
+</html>

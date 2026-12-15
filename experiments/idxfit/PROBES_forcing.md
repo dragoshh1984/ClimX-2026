@@ -1,0 +1,105 @@
+# Forcing-idea probes 1–20 (analysis only, 2026-12-10)
+
+Ideas: `NEXT_STEPS_forcing_ideas.md`. Base: v11 s0 (`idxfit_…ampmsb_prqd0.8c0.5x0.3pd0.2_pen10_n729…s0`, 0.04709 / 0.18159 / 0.21922),
+held-out `pred_<fold>.npz` against `outputs/roggi/full_loso/truth_<fold>_stride4.npz`, same scorer (stride-4, region nNSE).
+Nothing was built, submitted or committed. Index-level manipulations here are **sizing tools only, never submission methods**.
+Scripts (throwaway): `/tmp/claude-1000/s/462485433618/scratchpad/probes/` (`p1_sat.py` … `p10_enso.py`, helpers `ana.py`, `common.py`,
+results `out_p*.json`).
+
+**Plain summary.** None of the ten ideas shows real headroom over v11. The cheapest one (saturation leaks beyond GSL) is real but tiny:
+about +0.00002 per fold, against the GSL leak's +0.0005, which is already being built as `_gslfloor`. The only idea-specific signals worth a
+second look are (4) dry-day vs wet-day tasmax, and only where SSP5-8.5 extrapolates past the donor bank, and (2) DTR, where v11's implied DTR
+widening is too small. Even their oracle ceilings are ≤ 0.0003 per fold on one or two folds. Most of the other ideas are either already
+represented in v11 (3, 5, 8), or are forced changes this data cannot detect (6, 7, 10). Saying a change cannot be detected here does not mean
+the change is absent.
+
+## Method (same for every row)
+- **Data.** The statistics come from the cached stride-4 land daily truth (`outputs/tformer/cache`, 6963 cells): historical 1950–2014 plus
+  the three SSPs, 2015–2100.
+  - Forcing level = 21-y smoothed true GMT (`P["gsm"]`) for detection, and the fold's Ĝ emulator (training scenarios only) for the gates.
+  - v11's own implied monthly-mean temperature response is A·φ from each fold's `warp.pt`, with φ = the run's 13 standardized features,
+    amplitude-scaled exactly as `target_phi`.
+- **(a) Detection.** Per AR6 region, regress the region-mean statistic on the forcing. The z is lag-1 corrected. I report the fraction of
+  regions with |z| > 3, against a null that block-shuffles the statistic within each scenario (20-y blocks). The null's mean and its 95th
+  percentile are both given. "Detected" means the observed fraction exceeds the null's 95th percentile.
+  - The z is over-confident on trended series (the null itself sits at 0.2–0.7), so only the comparison with the null counts.
+- **(b) Gate #0.** e = (pred − truth) / truth-sd per cell. x = the change the idea implies for the held-out years, fitted on the fold's
+  training rows only.
+  - **r** = pooled within-cell (temporal) correlation of e and x. **p** = partial r given v11's own local warming. **zy** = z against a
+    year-permutation null.
+  - The cell-shuffle null was too narrow because neighbouring cells are spatially correlated, so it is not used.
+  - Expected sign: x is passed so that **positive r = the idea points the right way**.
+- **(c) Upper bound.** An oracle per-region β (fitted on the held-out truth) that subtracts β·x from v11's index prediction. Reported as Δscore.
+  - **ub−ub0** = gain minus the same with x year-shuffled.
+  - **beyond-ramp** = the gain of a joint fit [Ĝ-ramp, x] over the ramp alone, minus its shuffled control. This is the part that is
+    idea-specific. A plain per-region ramp alone (a generic amplitude fix) already reaches up to +0.0026 on SSP5-8.5 (oracle, known from the
+    audit; it does not transfer across folds).
+  - Both are in-sample oracles, i.e. ceilings, not achievable gains.
+- Noise reference: v11's 3-seed sd is 0.00003 on the 3-fold mean, about 0.00005 per fold.
+
+## Results
+
+| # | idea | detected? (z-fraction vs null; size) | Gate #0 r (p) [zy], fold 126 / 370 / 585 | score upper bound per fold | recommendation / next formulation |
+|---|---|---|---|---|---|
+| 1 | Saturation leaks FD ID SU TR CDD CWD (+GSL ref) | Saturated in 2015–2099 of both training SSPs: FD 3.3k cells (0 or 365), ID 3.4k, SU 3.0k, TR 3.3k, GSL 4.3k. **CDD / CWD: 0 cells** (never constant). Held-out truth stays saturated in 96–99.6 % of selected cells. v11 leaks in 0.4–2.6 % of the cell-years | n/a (direct rescoring, training-only cell selection) | Training-selected override, Δscore: FD −0.00001 / −0.00000 / +0.00001, ID ≈0, SU +0.00001 / +0.00001 / +0.00001, TR +0.00002 / +0.00003 / −0.00003 (+0.00001 with the warming-safe 365 side only). **Sum excluding GSL: +0.00002 / +0.00004 / +0.00001.** GSL +0.00040 / +0.00052 / +0.00049 (reproduces the audit). Oracle (held-out-selected) sum excluding GSL ≤ 0.0008 | Build only as part of `_gslfloor`. The extension worth adding is the **warming-safe side only**: SU = 365 / TR = 365 cells (floor `tasmax` > 25 °C / `tasmin` > 20 °C, the same kind of field fix as GSL). Expected ≤ +0.00003. FD / ID = 0 overrides do not pay, because the truth keeps rare frost days that v11's leak partly predicts. Same caveat as GSL: this targets an index threshold, so ask the user before any submission |
+| 2 | DTR vs GHG and aerosol separately | **Yes.** On [lnCO2, gSO2]: lnCO2 0.78 (null 0.45, 95 % 0.62), aerosol 0.50 (null 0.23, 95 % 0.30). Aerosol removal over 2015–2100 widens DTR by +0.09 K (126), +0.04 (370), +0.07 (585), regional median. The GHG term is ≈0 in the median (p10–p90 ±0.3–0.4 K). Equal-warming scenario residual 0.03–0.05 K | tasmax set (TXx, SU, ID): −0.006 / +0.079 / +0.039, max over indices. tasmin set (TNn, TR, FD): TNn −0.018 / −0.071 (p −0.052) [−4.9] / −0.001. Mixed signs. **Diagnostic:** v11's implied late-century ΔDTR vs truth (regional median) 0.019 vs 0.084 K, 0.040 vs 0.058, 0.059 vs 0.088. Region corr 0.04 / 0.86 / 0.81 | ub−ub0 (6 indices): +0.00007 / +0.00054 / +0.00067. Beyond ramp: −0.00008 / +0.00012 / +0.00026 | v11's separate tasmax / tasmin fits on the same 13 features are **mathematically the same** as a linear DTR fit on those features, so "fit DTR separately" adds nothing by itself. The real finding is the DTR widening v11 under-predicts (≈ −0.02 to −0.06 K). That is too small for a large prize, but if pursued, the next formulation is a DTR-specific aerosol feature (regional SO2 with a short memory) on the tasmax−tasmin split only, screened on SSP1-2.6 |
+| 3 | Day-of-year phase of the seasonal cycle | Daily first-harmonic phase: **+0.41 d/K** (global 0.43; region p10–p90 −0.7…+1.9). Borderline detected: 0.46 vs null 95 % 0.39. **The part beyond monthly means: 0.001 d/K, 0 / 46 regions (not detectable)** | beyond-monthly x: GSL / FD / ID \|r\| ≤ 0.026, mixed signs. (full − v11 implied) x: FD −0.054 [−5.0] on 585 only | ub−ub0 negative to +0.00006. Beyond ramp −0.0001 / −0.0003 / −0.0001 (full − v11: +0.00027 on 585 only) | **Already in v11.** Its monthly-mean warp reproduces the phase shift (late-century v11 0.31 / 1.86 / 1.81 d vs truth 0.25 / 1.99 / 2.36 d; the 585 gap is the known amplitude shortfall, not phase). No within-month signal to build on. Revisit only through the amplitude rule on SSP5-8.5 |
+| 4 | Dry-day vs wet-day tasmax | Contrast (dry − wet, monthly, both ≥ 3 days) rises **+0.16 K/K** (p10–p90 +0.01…+0.30). Borderline: 0.91 vs null 95 % 0.90. Equal-warming consistent (scenario residuals ≤ 0.01 K). Truth late Δcontrast +0.02 / +0.33 / +0.46 K | Full implied change: TXx / SU / WSDI r ≤ +0.10, but partial \|p\| ≤ 0.04 (mostly generic warming). **Extrapolation-gap form (585 only, Ĝ beyond the training bank by up to 0.63 K): r +0.05 / +0.06 / +0.09, p +0.04 / +0.04 / +0.05, zy +4.8 / +5.3 / +6.6**, right sign on all three indices | Full: beyond ramp −0.00006 / −0.00006 / +0.00003. Gap (585): ub−ub0 +0.00057, **beyond ramp +0.00027** | **Top candidate of the ten, but only for extrapolation.** In interpolation the GMT-kernel donors already carry the forced contrast. Next formulation: a wet/dry-conditional tasmax shift applied only to the part of the target's warming that the donor bank cannot reach (Δ = slope × (Ĝ_target − Ĝ_donor) on dry days minus wet days). Screen on SSP5-8.5 as well as SSP1-2.6, since 126 has no gap. Expected real gain < 0.0003 on 585, ≈0 elsewhere, ≈0 in deployment (SSP2-4.5 is interpolation) |
+| 5 | Local Clausius–Clapeyron | Detected, but equivalent to the global fit. Annual q99 of daily pr: +2.2 %/K of local warming (p10–p90 −1.5…+5.1), +3.1 %/K of GMT. Rx1day +3.4 %/K local, +4.1 %/K GMT. Global detection 0.70 vs null 95 % 0.64 | Rx5day / R95p / SDII: \|r\| ≤ 0.03, partial \|p\| ≤ 0.009. The local and global predictions of the late q99 change correlate equally with the truth (0.28 / 0.68 / 0.68 vs 0.28 / 0.68 / 0.69) | ub−ub0 ≤ +0.00014. Beyond ramp −0.00003 / −0.00003 / −0.00001 | **Already captured** by the global-feature `prqd` lines. Local warming is ≈ pattern × Ĝ here, and the scaling is ≪ 7 %/K. Not worth building. If revisited: local-CC in regions where the aerosol-driven local warming departs from the GMT pattern |
+| 6 | Interannual variance of monthly means | **Not detected.** Hot-month tasmax sd +1.5 %/K (0.087 vs null 95 % 0.088). Cold-month tasmin sd −0.7 %/K (0.11 vs 0.15). The region spread is large (p10–p90 −5…+4 %/K) | Hot: TXx / WSDI r +0.02 / +0.04 / +0.01 (right sign, small). Cold: signs flip between folds (FD −0.08 on 370, +0.05 on 585) | Beyond ramp −0.00004…+0.00011 summed over the folds | Cannot detect with three runs (21-y variance windows, ~13 independent points per scenario). v11's donors at similar Ĝ already carry the variance. Park. What would detect it: pooling over regions with a hierarchical model of log-sd, or more runs |
+| 7 | Year-to-year forcing wiggles | **Not detected.** Truth regional annual tas anomaly vs forcing anomaly (raw − 21-y mean): hist r 0.03–0.06 (\|z\| ≤ 1.6), SSPs r 0.02 (\|z\| ≤ 1.9) for regional SO2, gSO2, gBC, lnCO2, CH4. The SSP forcing anomalies are tiny (log-SO2 sd 0.04). **The ClimX forcing files have no solar or volcanic series** | v11 year-to-year region residual vs the held-out forcing anomaly: \|r\| ≤ 0.06, \|z\| ≤ 1.7 on every index and fold | ≤ r² ≈ 0.004 of the year-to-year residual: ≈0 | Nothing to extract. v11's features already use unsmoothed annual aerosol (`gaer`) and a 2-y fast box in Ĝ |
+| 8 | Rate dĜ/dt at equal Ĝ | **Not detected.** The rate term in [G, G², rate] has 0 / 46 regions with \|z\| > 3; median +0.0016 K per 0.01 K/yr (p10–p90 ±0.035). At equal warming, SSP5-8.5 (fastest) runs +0.026 K warmer, not cooler. Mixed with the quadratic | Adding rate to v11's 13 features (per cell, training-only): partial r −0.065…+0.035 with mixed signs. FD +0.095 (p +0.035) [+5.5] on 585 only | Beyond ramp −0.00007 / +0.00001 / +0.00028 (585 only) | **Already in v11** through `gslow` (100-y memory), which carries the transient/equilibrium contrast. The 585 FD hint is single-fold extrapolation. Park; do not build |
+| 9 | Monsoon–aerosol (WAF, EAS, SAS, SEA; CAF, NAU as extras) | Regional SO2 coefficient beyond GSM, z vs block null: SAS intensity −4.3, SEA intensity −2.3, CAF frequency +3.2, NAU ±3–6 (NAU emissions are tiny, unreliable). WAF / EAS \|z\| < 2. Size over 2015–2100: SAS JJAS intensity +2.3 % (126), +1.6 % (585), −0.4 % (370); wet-day frequency changes ≤ 1–2 % | Monsoon cells only, x = fit[G, SO2_reg] − fit[G]: CWD / R10mm / CDD / SDII r −0.08…+0.01. **Mostly the wrong sign** (zy up to −3.8) | ub−ub0 ≤ +0.0001; beyond ramp ≈0 (−0.00001…+0.00002) | Detected in SAS / SEA intensity, but it does not explain v11's residual, probably because v11 already has the global-SO2 term (`x0.3`) and the donors span the aerosol history. Not worth building as a separate term |
+| 10 | Tropical mode (Niño3.4-box tas, from the full grid) | Box sd 1.67 K (1985–2014). Late-century / hist ratio **0.75 [0.58–0.91]** (126), 0.98 [0.80–1.17] (370), 0.85 [0.72–1.00] (585). **Not monotone in warming** (the least-warming scenario changes most), so not consistent at equal warming → most likely multidecadal internal modulation. Linear fit on GSM: +0.05 K²/K | Via the variance (quadratic) term of each region's teleconnection: r −0.03…+0.07. Teleconnection R² of annual region indices on N34 ≈ 0.03–0.12. Oracle: the held-out truth's own N34 state explains a median 1–10 % of v11's year-to-year region residual (not forecastable) | The ub equals the generic per-region ramp exactly (x is region-constant ∝ ΔĜ), so **idea-specific ≈0** | Cannot detect a forced change. The mode's state is unpredictable, and its variance change is not consistent across scenarios. Donor selection by mode state cannot be fitted honestly. Park |
+
+## Ranking (by idea-specific ceiling and consistency)
+1. **#1 saturation, warming-safe side (SU = 365, TR = 365).** ≈ +0.00002–0.00003 per fold, positive on all folds, ~free if folded into `_gslfloor`.
+   Within noise taken alone.
+2. **#4 wet/dry tasmax, extrapolation-gap form.** Right sign on all three 585 indices, beyond-ramp oracle ceiling +0.00027 on SSP5-8.5.
+   ≈0 on 126 / 370 and in deployment.
+3. **#2 DTR.** Detected forced change. v11 under-predicts DTR widening by 0.02–0.06 K. Ceiling +0.0001–0.00026 on 370 / 585, ≈0 on 126.
+4. #8 rate and #6 variance: single-fold, ≤ +0.0003 / +0.0001, mixed signs.
+5. #3, #5, #7, #9, #10: ≈0 idea-specific headroom (already represented in v11, or not detectable).
+
+**Power caveat.** One truth run per scenario plus three scenarios leaves 46 region series with strong autocorrelation. Forced changes in
+second moments (#6, #10) and year-to-year forcing (#7) are below what this data can resolve. The oracle ceilings are in-sample upper bounds
+and are not reachable.
+
+
+---
+
+## Items 11–20 (second batch, same day)
+
+**A stricter control, added in this batch.** The "beyond-ramp" ceiling can itself be bought by any smooth time shape. A generic control
+with no forcing idea in it gives this much:
+- the control is (ΔĜ)², or v11's warming pattern × ΔĜ, each with 2 oracle coefficients per region (`ramp2_ctrl.py`);
+- summed over the 7 temperature indices it reaches +0.0001 / +0.0005 / +0.0008 (126 / 370 / 585).
+
+So **an idea counts only where beyond-ramp exceeds this generic value on the same indices** (column "generic" below).
+
+Re-reading items 1–10 against this control:
+- **#4** (585 gap: +0.00027 vs generic +0.0005 on TXx/SU/WSDI) and **#2** (+0.00026 vs ≈ +0.0008) **no longer clear it**.
+- Their gate correlations still point the right way, but their ceilings are not idea-specific.
+- That leaves only the saturation item (#1) with a clean, idea-specific gain among 1–10.
+
+| # | idea | detected? (z-fraction vs null; size) | Gate #0 per fold 126 / 370 / 585 | ceiling: beyond-ramp vs generic (per fold) | recommendation / next formulation |
+|---|---|---|---|---|---|
+| 11 | Threshold-proximity nonlinearity | **Not detected.** Per cell-month (within 4 K of 0 °C for FD/ID, 20 °C for TR, 25 °C for SU), a hinge on the forced local temperature on top of [Ĝ, Ĝ²]. \|t\| > 3 in 0–1 % of cell-months, below the 0.3 % expected by chance at roughly the same level. The hinge is collinear with Ĝ² | FD / ID / TR / SU: \|r\| ≤ 0.02, partial \|p\| ≤ 0.016, no sign consistency | Beyond-ramp ≤ +0.00005 per index, always ≤ generic | v11's per cell-month Ĝ² coefficient already gives each cell its own curvature. Daily threshold crossings are handled exactly at field level. Park |
+| 12 | Separate CH4 / N2O / CO2 | √N2O beyond [GSM, lnCO2]: 0.065 of regions vs null 95 % 0.012, so formally detected. √CH4 not detected (0.02 vs 0.09). Both are strongly collinear with CO2 in history, which makes the N2O coefficient unstable (p10–p90 −0.18…+0.25 K per unit) | Adding √CH4 + √N2O to v11's 13 features (per-cell ridge, training-only): \|x\| ≈ 0.02 K late. r −0.057…+0.044, sign flips between folds (126 mostly +, 370 all −) | Sum over 7 temperature indices: +0.00025 / +0.00005 / +0.00039 vs generic ≈ +0.0001 / +0.0005 / +0.0008. **+0.00013 on 126 only** | Not idea-specific except possibly on 126, single fold. The `ghgsep` arm of the reference family already exists if anyone wants a direct screen, but nothing here says it pays |
+| 13 | Hemispheric SO2 asymmetry (log NH/SH, cos-lat weighted emissions) | **Not detected.** tas 0.13 vs null 95 % 0.23; log pr 0.07 vs 0.30. The feature moves −0.12 / −0.58 / −0.25 over 2015–2100 | Temperature sets r ≤ \|0.05\|. Precipitation (R10mm, SDII, CWD, CDD) beyond-ramp ≈0 | Temperature: +0.00005 / +0.00016 / +0.00035 vs generic, ≤ generic. Precipitation ≤ +0.00003 | Park. v11's local `aer` tokens already carry the regional emission geography |
+| 14 | TXx / TNn day-of-year shift | **Detected.** TXx day 0.15 vs null 95 % 0.087, +0.22 d/K. TNn day 0.22 vs 0.14, +0.90 d/K (p10–p90 −0.9…+2.6). Late-century shift of the TNn day: +1.4 d (370), +1.7 d (585) | TXx / TNn vs the implied timing change (full and extrapolation-gap forms): beyond-ramp −0.00003…+0.00004 | ≤ generic on every fold | **Already in v11** to first order: the monthly-mean warp and same-level donors move which month hosts the extreme. Not worth building |
+| 15 | Precipitation seasonality shift | Daily-pr first-harmonic phase (cells with a seasonal amplitude > 0.5 × mean): **detected**, 0.35 vs null 95 % 0.26, +0.30 d/K, late shift +0.57 d (370 / 585). **The part beyond monthly means: 0 / 46 regions, −0.001 d/K** | CDD / CWD / R10mm: beyond-ramp ≤ +0.00004 (585 full form). Beyond-monthly x ≤ +0.00002 | +0.00004 on 585 with generic ≈0 there: ≤ +0.00004 | The monthly `prqd` lines already move the seasonal cycle. No within-month signal. Park |
+| 16 | Multi-day storm clustering | Not re-probed: status B (seqgen), measured in `experiments/seqgen/analysis/detect.json`. The persistence (r1) part of the dry-spell change is a median 0.06 sd of log CDD. Gate #0 vs v10 had mixed signs (CDD r −0.08 / +0.05) | — | — | Leave to seqgen |
+| 17 | Per-feature smoothing windows | Inner tasks (fit on historical + one training SSP, validate on the other; RMSE of the annual tasmax / tasmin change vs the validation's 21-y smoothed truth). Grid: aerosol window {1, 5, 11, 21} × CO2 window {1, 11, 21}. **Inner gain: +0.00003 K (0.008 %) on 126 (chose aerosol 5 y), 0 on 370 (chose v11's own windows), +0.0001 K (0.03 %) on 585 (aerosol 5, CO2 21).** Windows ≥ 11 y are worse on all folds (up to +0.007 K RMSE) | Chosen − v11 on held-out: \|x\| 0.001–0.003 K, \|r\| ≤ 0.015 | Within generic, except ID on 126 (+0.00034, a single index and fold, with a near-zero shuffled control) | The unsmoothed annual features v11 uses are already the inner-optimal choice; smoothing aerosol hurts. Nothing to build |
+| 18 | Snow-season / cross-year memory | Memory exists: previous-year Oct–Dec → Jan–Mar tas anomaly r 0.25 NH / 0.19 SH (81 % of cells > 3 null sd; up to 0.82 in NWS); OND → MAM r 0.15. This is the one thing calendar-year donors break. **Its forced change is not detectable** (SSP5-8.5 late − early −0.03) | Oracle only: the held-out truth's own previous-OND anomaly explains a median r² 0.005–0.007 of v11's year-to-year FD / ID residual (GSL ≈0). That state is not forecastable after 2015, which the anchor already covers | ≈0 for the conditional mean | Within-year memory is preserved by the donors. The cross-year part affects realization variance, not the mean v11 scores. Park |
+| 19 | Donor-bank era weighting | No regime difference: the interannual sd of detrended regional tas over 1950–81 vs 1983–2014 has median ratio 0.93, with 2 % of regions having a CI that excludes 1 (5 % expected by chance). Existing runs on SSP1-2.6 put weight 1 vs 0 on 1850–1949 donors: bank1850q − bank1950 = −0.00016 (mom), −0.00019 (qd), 0.00000 / −0.00002 (dpang): early donors cost ≤ 0.0002 | No per-realization donor ids are saved, so a direct gate is impossible | ≤ +0.0002 (the measured cost of the whole pre-1950 era, one fold, one seed) | Keep `bank1950`. Finer weighting inside 1950–2014 has nothing to aim at |
+| 20 | tasmax–pr / tasmin–pr rank correlation per region-season | **Detected in all 8 region-season series** (e.g. tasmin–pr JJA 0.70 vs null 95 % 0.65; tasmax–pr MAM 0.59 vs 0.41). The correlations weaken with warming: −0.008…−0.022 per K. Late-century SSP5-8.5 vs 1985–2014: tasmax–pr −0.03…−0.05, tasmin–pr −0.04…−0.08 (climatology tasmax–pr −0.13…0, tasmin–pr +0.12…+0.24) | SU / TXx / WSDI / CDD and TR / TNn / CDD vs the implied Δρ (full and gap forms): beyond-ramp −0.00007 (126), −0.00005 (370), +0.00005…+0.00026 (585) | Always ≤ generic (+0.00005 / +0.00017 / +0.00047 on the tasmax set) | Real forced change, but v11's same-level donors carry the joint structure (monotone per-variable warps keep within-month ranks). In extrapolation the change is too small to move the indices. Park |
+
+### Ranking for items 11–20
+None clears the generic-shape control by more than noise on more than one fold.
+1. **#12 CH4 / N2O**: +0.00013 above generic on SSP1-2.6 only.
+2. **#15 pr seasonality**: ≤ +0.00004 on SSP5-8.5.
+3. **#17 smoothing windows**: inner gain 0–0.03 %, so v11's choice stands.
+4. All the others are ≈0: the effect is already represented (11, 14, 15, 17, 20), cannot be detected or forecast (13, 18), or has no regime to weight (19).
+
+The detected-but-represented changes (14, 15, 20) are real physics. They matter only if a future pipeline drops the GMT-kernel donors.

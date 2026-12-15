@@ -75,5 +75,5 @@ def decode(ll: np.ndarray) -> dict[str, np.ndarray | float]:
     mean_f, mean_b = fwd @ SHIFTS, bwd @ SHIFTS
     gap = float(np.mean(np.abs(mean_f - mean_b)))
     omega = 1.0 / (1.0 + gap / 2.0)
-    return {"posterior_mean": mean_post, "forward_mean": mean_f, "backward_mean": mean_b,
+    return {"posterior": post, "posterior_mean": mean_post, "forward_mean": mean_f, "backward_mean": mean_b,
             "gap": gap, "omega": omega, "shift": np.rint(omega * mean_post).astype(int)}

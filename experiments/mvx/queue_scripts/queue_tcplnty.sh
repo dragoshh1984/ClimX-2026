@@ -1,0 +1,16 @@
+#!/bin/bash
+# After queue_recon: tcpln+ty (>=2 of mine exited), then om at oyd 0.5 (>=3). 5-min load < 26.
+cd /home/babi/projects/ClimX-2026
+L=outputs/mvx/logs
+MINE="$L/diag_combo2_ty_s8.log $L/diag_hybv2_combo2xq_clt_s8.log $L/diag_combo2_tcpl_ty_s8.log $L/diag_recondump_tcpl_ty_s8.log $L/diag_combo2_tcpln_ty_s8.log"
+nexit() { grep -l "^exit" $MINE 2>/dev/null | wc -l; }
+ld5() { awk '{print int($2)}' /proc/loadavg; }
+B="--fold ssp126 --cell-stride 8 --workers 4 --marg qse --marg-pr qsnk90i --qsn-k 90 --occ mc3 --occ-year-dry --ptl --latent-cache"
+go() { local u=$1 log=$2; shift 2
+  setsid nohup bash -c "systemd-run --user --scope --unit=climx-mvx-$u-$(date +%H%M) -p MemoryMax=30G nice -n 10 scripts/mvx_snap.sh $u eval $* > $log 2>&1; echo \"exit \$?\" >> $log" >/dev/null 2>&1 < /dev/null & }
+wait_for() { until [ "$(nexit)" -ge "$1" ] && [ "$(ld5)" -lt 26 ]; do sleep 30; done; }
+wait_for 2; echo "[$(date +%T)] launch tcpln+ty (load $(ld5), exited $(nexit))"
+go tcplnty $L/diag_combo2_tcpln_ty_s8.log $B --occ-year 0.5 --tvars direct --tcpl --tcpl-min-only --ty; sleep 600
+wait_for 3; echo "[$(date +%T)] launch om oyd0.5 (load $(ld5), exited $(nexit))"
+go om05 $L/diag_combo2_om05_s8.log $B --occ-month --occ-year 0.5 --tvars direct
+echo "[$(date +%T)] queue done"

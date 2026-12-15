@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClimX — what flows where</title>
+<style>
+  :root { --ink:#1d2430; --mute:#6b7280; --line:#c9ced6; --bg:#f7f8fa;
+          --in:#e8f0fb; --inB:#3b6fb6; --mod:#fdf1e3; --modB:#c46a12;
+          --fix:#eef0f2; --fixB:#7a828c; --out:#e7f5ec; --outB:#2f8a4f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:1060px; margin:0 auto; padding:28px 20px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .lede { color:var(--mute); margin:0 0 22px; }
+  .stage { font-size:12px; letter-spacing:.08em; text-transform:uppercase;
+           color:var(--mute); margin:0 0 8px; }
+  .row { display:grid; gap:12px; }
+  .r3 { grid-template-columns:repeat(3,1fr); }
+  .r2 { grid-template-columns:1fr 1fr; }
+  .card { background:#fff; border:1.5px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .card h3 { margin:0 0 4px; font-size:15px; }
+  .shape { font:13px/1.4 ui-monospace, "SF Mono", Menlo, monospace; background:#0000000a;
+           border-radius:5px; padding:3px 6px; display:inline-block; margin:3px 0; }
+  .note { color:var(--mute); font-size:13px; margin:4px 0 0; }
+  .in  { background:var(--in);  border-color:var(--inB); }
+  .fix { background:var(--fix); border-color:var(--fixB); }
+  .out { background:var(--out); border-color:var(--outB); }
+  .unused { opacity:.55; text-decoration:line-through; }
+  .arrow { text-align:center; color:var(--mute); font-size:22px; line-height:1; margin:8px 0; }
+  .arrow small { display:block; font-size:12px; }
+  .model { border:2.5px dashed var(--modB); background:var(--mod); border-radius:14px; padding:14px; }
+  .model > .tag { display:inline-block; background:var(--modB); color:#fff; font-weight:600;
+                  font-size:13px; padding:3px 10px; border-radius:20px; margin-bottom:10px; }
+  .lane { background:#fff; border:1.5px solid #e3b98b; border-radius:10px; padding:12px 14px; }
+  .lane h2 { margin:0 0 2px; font-size:16px; color:var(--modB); }
+  .lane .q { margin:0 0 10px; font-style:italic; color:var(--mute); font-size:13px; }
+  .step { border-left:3px solid #e3b98b; padding:2px 0 2px 10px; margin:8px 0; }
+  .step b { display:block; }
+  .learn { font-size:12.5px; color:var(--modB); }
+  .key { display:flex; gap:16px; flex-wrap:wrap; font-size:13px; color:var(--mute); margin:26px 0 0; }
+  .sw { display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:-2px; margin-right:5px; border:1.5px solid; }
+  .bottom { margin-top:26px; background:#fff; border:1.5px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .bottom h3 { margin:0 0 6px; }
+  .bottom ol { margin:0; padding-left:20px; }
+  @media (max-width:760px) { .r3,.r2 { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>ClimX: what flows where, and what we actually model</h1>
+  <p class="lede">Test scenario SSP2-4.5, 2015–2100. Grid 192 × 288 = 55,296 cells. One year = 365 days (no leap days).</p>
+
+  <p class="stage">1 · Inputs (given)</p>
+  <div class="row r3">
+    <div class="card in">
+      <h3>Greenhouse gases</h3>
+      <span class="shape">5 gases × 251 years</span>
+      <p class="note">One global number per year, 1850→2100 (history is shared by all scenarios).
+      Used: CO₂, CH₄, N₂O. <span class="unused">CFC-11-eq, CFC-12</span></p>
+    </div>
+    <div class="card in">
+      <h3>Aerosol emission maps</h3>
+      <span class="shape">5 species × 3,012 months × 192 × 288</span>
+      <p class="note">Monthly, full globe. Used: SO₂ (global total + local value).
+      <span class="unused">BC_AX, BC_N, SO₄, OM_NI</span></p>
+    </div>
+    <div class="card in">
+      <h3>Training weather archive</h3>
+      <span class="shape">423 years × 365 days × 7 vars × 192 × 288</span>
+      <p class="note">Historical 1850–2014 (165 y) + SSP1-2.6, SSP3-7.0, SSP5-8.5 (3 × 86 y), each with its forcings.
+      No SSP2-4.5 weather exists for us.</p>
+    </div>
+  </div>
+
+  <div class="arrow">↓</div>
+
+  <div class="model">
+    <span class="tag">THE EMULATOR: this is what we model</span>
+    <div class="row r2">
+      <div class="lane">
+        <h2>A · The forced trend</h2>
+        <p class="q">"How much warmer / wetter is each cell in year t, given the forcing so far?"</p>
+        <div class="step"><b>A1. Forcing → global temperature</b>
+          GHG → radiative forcing F(t); F and global SO₂ → two memory filters (4 y, 100 y) → linear fit.
+          <br><span class="shape">in: 251 years of forcing → out: Ĝ(t), 86 numbers</span>
+          <div class="learn">learned: 5 coefficients</div></div>
+        <div class="step"><b>A2. Global → local (pattern scaling)</b>
+          Per cell, month, variable: monthly mean = a + b·G (+ g·local SO₂).
+          <br><span class="shape">out: slope b, 12 × 7 × 192 × 288</span>
+          <div class="learn">learned: ~3 coefficients per cell·month·variable</div></div>
+        <p class="note"><b>This lane is where the score is won or lost.</b> It is predictable from the inputs.</p>
+      </div>
+      <div class="lane">
+        <h2>B · Realistic daily weather</h2>
+        <p class="q">"What do 365 plausible days around that trend look like?"</p>
+        <div class="step"><b>B1. Pick donor years</b>
+          For each target year, draw real training years whose global temperature ≈ Ĝ(t)
+          (kernel width 0.6 K; in 2015, extra weight on the same-calendar-year donors).
+          <br><span class="shape">out: 86 donor years per realization</span>
+          <div class="learn">learned/tuned: kernel width, early-year share</div></div>
+        <div class="step"><b>B2. Shift donors to the target climate</b>
+          Temperatures + b·(Ĝ(t) − G_donor); rain × a ratio. Uses slope b from A2.
+          <br><span class="shape">out: 7 vars × 31,390 days × 192 × 288</span></div>
+        <p class="note">Random weather luck can't be predicted, so this lane only has to get the
+        <i>distribution</i> right (spells, extremes). Repeat with different draws.</p>
+      </div>
+    </div>
+    <div class="arrow" style="margin-bottom:0">↻ <small>× 243 realizations (different donor draws)</small></div>
+  </div>
+
+  <div class="arrow">↓ <small>4 of 7 variables used: tasmax, tasmin, tas, pr</small></div>
+
+  <p class="stage">3 · Fixed: official code, not modelled</p>
+  <div class="row r3">
+    <div class="card fix">
+      <h3>Official index code</h3>
+      <p class="note">indices_xclim.py, applied to each realization separately.</p>
+      <span class="shape">→ 15 indices × 86 y × 192 × 288</span>
+    </div>
+    <div class="card fix">
+      <h3>Unweighted mean over realizations</h3>
+      <p class="note">The only operation allowed on index maps. It averages the random luck away → ≈ trend.</p>
+      <span class="shape">243 × (15 × 86 × 55,296) → 1 ×</span>
+    </div>
+    <div class="card out">
+      <h3>Submission</h3>
+      <span class="shape">4,755,456 rows × (row_id + 15)</span>
+      <p class="note">Scored on Kaggle with region-wise nNSE against the one true SSP2-4.5 run.</p>
+    </div>
+  </div>
+
+  <div class="key">
+    <span><i class="sw" style="background:var(--in);border-color:var(--inB)"></i>given input</span>
+    <span><i class="sw" style="background:var(--mod);border-color:var(--modB)"></i>what we model</span>
+    <span><i class="sw" style="background:var(--fix);border-color:var(--fixB)"></i>fixed by organizers</span>
+    <span><i class="sw" style="background:var(--out);border-color:var(--outB)"></i>output</span>
+    <span class="unused">struck = given but currently unused</span>
+  </div>
+
+  <div class="bottom">
+    <h3>So what exactly do we need to model?</h3>
+    <ol>
+      <li><b>The trend (lane A):</b> forcing history → each cell's climate in each year. Must be simple:
+        only 4 forcing trajectories exist to learn it from.</li>
+      <li><b>A weather generator (lane B):</b> trend → realistic daily sequences, many times over.
+        Today: reuse real training years. Alternatives: a stochastic weather generator, or a diffusion model.</li>
+    </ol>
+    <p class="note">Everything after the dashed box is fixed. Any model that produces daily fields can replace either lane,
+      as long as it never outputs index values directly.</p>
+  </div>
+</main>
+</body>
+</html>

@@ -41,24 +41,28 @@ def _exp_filter(x: np.ndarray, tau: float) -> np.ndarray:
     return y
 
 
-def gmt_design(f: dict[str, np.ndarray], so2_scale: float) -> np.ndarray:
-    """(Y, 5) design over a FULL 1850->end forcing series."""
+def gmt_design(f: dict[str, np.ndarray], so2_scale: float, fast: float = FAST_TAU,
+               slow: float = SLOW_TAU, mid: float | None = None) -> np.ndarray:
+    """(Y, 5) design over a FULL 1850->end forcing series; (Y, 7) with a third (mid) timescale box."""
     g = ghg_forcing(f)
     a = f["gSO2"] / so2_scale
-    return np.stack([np.ones_like(g), _exp_filter(g, FAST_TAU), _exp_filter(g, SLOW_TAU),
-                     _exp_filter(a, FAST_TAU), _exp_filter(a, SLOW_TAU)], axis=1)
+    taus = (fast, slow) if mid is None else (fast, mid, slow)
+    return np.stack([np.ones_like(g)] + [_exp_filter(g, t) for t in taus] + [_exp_filter(a, t) for t in taus],
+                    axis=1)
 
 
 class GmtEmulator:
-    def __init__(self, ridge: float = 1e-3) -> None:
+    def __init__(self, ridge: float = 1e-3, fast: float = FAST_TAU, slow: float = SLOW_TAU,
+                 mid: float | None = None) -> None:
         self.ridge = ridge
+        self.fast, self.slow, self.mid = fast, slow, mid
         self.coef: np.ndarray | None = None
         self.so2_scale: float | None = None
 
     def fit(self, series: list[tuple[dict[str, np.ndarray], np.ndarray, np.ndarray]]) -> "GmtEmulator":
         """series: (full forcing dict, gmt values, row mask selecting which years to fit on)."""
         self.so2_scale = float(np.mean(np.concatenate([f["gSO2"] for f, _, _ in series])))
-        X = np.concatenate([gmt_design(f, self.so2_scale)[m] for f, _, m in series])
+        X = np.concatenate([gmt_design(f, self.so2_scale, self.fast, self.slow, self.mid)[m] for f, _, m in series])
         y = np.concatenate([g[m] for _, g, m in series])
         reg = self.ridge * np.eye(X.shape[1])
         reg[0, 0] = 0.0
@@ -69,7 +73,17 @@ class GmtEmulator:
     def predict(self, f: dict[str, np.ndarray]) -> np.ndarray:
         if self.coef is None or self.so2_scale is None:
             raise RuntimeError("GmtEmulator not fitted")
-        return gmt_design(f, self.so2_scale) @ self.coef
+        return gmt_design(f, self.so2_scale, self.fast, self.slow, self.mid) @ self.coef
+
+
+def gmt_parts(emu: GmtEmulator, f: dict[str, np.ndarray]) -> np.ndarray:
+    """(Y, n_boxes) per-timescale parts of the emulated GMT, fastest box first: box k = c_ghg,k * EF(F_ghg, tau_k)
+    + c_so2,k * EF(SO2, tau_k). Ghat = intercept + parts.sum(axis=1)."""
+    if emu.coef is None or emu.so2_scale is None:
+        raise RuntimeError("GmtEmulator not fitted")
+    d = gmt_design(f, emu.so2_scale, emu.fast, emu.slow, emu.mid)
+    n = (d.shape[1] - 1) // 2
+    return np.stack([d[:, 1 + k] * emu.coef[1 + k] + d[:, 1 + n + k] * emu.coef[1 + n + k] for k in range(n)], axis=1)
 
 
 def fit_patterns(mm: list[np.ndarray], gmt: list[np.ndarray], so2: list[np.ndarray] | None) -> np.ndarray:
